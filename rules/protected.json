@@ -1,0 +1,112 @@
+{
+  "windows": {
+    "roots": [
+      "%WINDIR%",
+      "%SYSTEMDRIVE%\\System Volume Information",
+      "%SYSTEMDRIVE%\\Recovery",
+      "%SYSTEMDRIVE%\\Boot",
+      "%SYSTEMDRIVE%\\EFI",
+      "%SYSTEMDRIVE%\\$Recycle.Bin",
+      "%PROGRAMFILES%",
+      "%PROGRAMFILES(X86)%",
+      "%PROGRAMDATA%",
+      "%USERPROFILE%\\.ssh",
+      "%USERPROFILE%\\.gnupg",
+      "%APPDATA%\\Mozilla\\Firefox\\Profiles"
+    ],
+    "allow": [
+      "%WINDIR%\\Temp",
+      "%WINDIR%\\SoftwareDistribution\\Download",
+      "%WINDIR%\\Minidump",
+      "%WINDIR%\\MEMORY.DMP",
+      "%WINDIR%\\Logs\\CBS",
+      "%PROGRAMDATA%\\Microsoft\\Windows\\WER\\ReportArchive",
+      "%PROGRAMDATA%\\Microsoft\\Windows\\WER\\ReportQueue"
+    ],
+    "user_data": [
+      "%USERPROFILE%\\Documents",
+      "%USERPROFILE%\\Desktop",
+      "%USERPROFILE%\\Pictures",
+      "%USERPROFILE%\\Videos",
+      "%USERPROFILE%\\Music",
+      "%USERPROFILE%\\Downloads",
+      "%USERPROFILE%\\OneDrive",
+      "%USERPROFILE%\\Dropbox",
+      "%USERPROFILE%\\Google Drive"
+    ],
+    "names": [
+      "pagefile.sys",
+      "swapfile.sys",
+      "hiberfil.sys",
+      "$mft",
+      "ntuser.dat*",
+      "usrclass.dat*",
+      "id_rsa*",
+      "id_ed25519*",
+      "id_ecdsa*",
+      "wallet.dat",
+      ".env",
+      ".env.*",
+      "login data*",
+      "cookies*",
+      "web data*",
+      "key4.db",
+      "logins.json"
+    ],
+    "extensions": [
+      "vhdx", "vhd", "avhdx", "vmdk", "vdi", "qcow2", "vmcx", "vmrs",
+      "pem", "key", "pfx", "p12", "kdbx", "kdb", "ppk",
+      "pst", "ost",
+      "sys", "efi"
+    ],
+    "document_extensions": [
+      "doc", "docx", "xls", "xlsx", "ppt", "pptx", "pdf", "odt", "ods", "odp", "psd", "ai", "indd"
+    ]
+  },
+  "macos": {
+    "roots": [
+      "/System",
+      "/usr",
+      "/bin",
+      "/sbin",
+      "/private/var",
+      "/Applications",
+      "~/Library/Preferences",
+      "~/Library/Keychains",
+      "~/Library/Mobile Documents",
+      "~/.ssh",
+      "~/.gnupg"
+    ],
+    "allow": [
+      "/usr/local/Homebrew"
+    ],
+    "user_data": [
+      "~/Documents",
+      "~/Desktop",
+      "~/Pictures",
+      "~/Movies",
+      "~/Music",
+      "~/Downloads"
+    ],
+    "names": [
+      "id_rsa*",
+      "id_ed25519*",
+      "id_ecdsa*",
+      "wallet.dat",
+      ".env",
+      ".env.*",
+      "login data*",
+      "cookies*",
+      "key4.db",
+      "logins.json"
+    ],
+    "extensions": [
+      "vmdk", "vdi", "qcow2", "img", "sparseimage", "sparsebundle",
+      "pem", "key", "p12", "kdbx", "kdb", "keychain", "keychain-db",
+      "photoslibrary", "musiclibrary"
+    ],
+    "document_extensions": [
+      "doc", "docx", "xls", "xlsx", "ppt", "pptx", "pdf", "pages", "numbers", "key", "psd", "ai"
+    ]
+  }
+}

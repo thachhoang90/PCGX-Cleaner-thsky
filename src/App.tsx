@@ -1,0 +1,98 @@
+import { useEffect, useState } from "react";
+import { api, DriveInfo, ScanProgress, ScanReport, SystemInfo } from "./api";
+import Overview from "./pages/Overview";
+import Cleanup from "./pages/Cleanup";
+import Analyzer from "./pages/Analyzer";
+import History from "./pages/History";
+import Settings from "./pages/Settings";
+
+export type Page = "overview" | "cleanup" | "analyzer" | "history" | "settings";
+
+const NAV: { key: Page; label: string }[] = [
+  { key: "overview", label: "Tổng quan" },
+  { key: "cleanup", label: "Dọn rác" },
+  { key: "analyzer", label: "Phân tích ổ đĩa" },
+  { key: "history", label: "Lịch sử và hoàn tác" },
+  { key: "settings", label: "Cài đặt" },
+];
+
+export interface ScanState {
+  report: ScanReport | null;
+  running: boolean;
+  progress: ScanProgress | null;
+  error: string | null;
+  finishedAt: Date | null;
+}
+
+export default function App() {
+  const [page, setPage] = useState<Page>("overview");
+  const [info, setInfo] = useState<SystemInfo | null>(null);
+  const [drives, setDrives] = useState<DriveInfo[]>([]);
+  const [scan, setScan] = useState<ScanState>({ report: null, running: false, progress: null, error: null, finishedAt: null });
+  const [analyzeTarget, setAnalyzeTarget] = useState<string | null>(null);
+
+  useEffect(() => {
+    api.systemInfo().then(setInfo).catch(() => {});
+    api.drives().then(setDrives).catch(() => {});
+    const un = api.onScanProgress((p) => setScan((s) => ({ ...s, progress: p })));
+    return () => {
+      un.then((f) => f());
+    };
+  }, []);
+
+  const startScan = async () => {
+    if (scan.running) return;
+    setPage("cleanup");
+    setScan((s) => ({ ...s, running: true, progress: null, error: null }));
+    try {
+      const report = await api.quickScan();
+      setScan({ report, running: false, progress: null, error: null, finishedAt: new Date() });
+      api.drives().then(setDrives).catch(() => {});
+    } catch (e) {
+      setScan((s) => ({ ...s, running: false, error: String(e) }));
+    }
+  };
+
+  const openAnalyzer = (mount: string) => {
+    setAnalyzeTarget(mount);
+    setPage("analyzer");
+  };
+
+  return (
+    <div className="shell">
+      <nav className="sidebar" aria-label="Điều hướng chính">
+        <div className="brand">
+          <span className="brand-name">PCGX Cleaner</span>
+          <span className="brand-sub">by thsky · bản {info?.app_version ?? "0.1.0"}</span>
+        </div>
+        {NAV.map((n) => (
+          <button
+            key={n.key}
+            type="button"
+            className={`nav-item${page === n.key ? " active" : ""}`}
+            aria-current={page === n.key ? "page" : undefined}
+            onClick={() => setPage(n.key)}
+          >
+            {n.label}
+          </button>
+        ))}
+        <div className="side-foot">
+          Bộ luật: {info ? `${info.rules_count} luật, bản ${info.rules_version}` : "đang tải"}
+          <br />
+          Quyền: {info?.elevated ? "quản trị" : "người dùng thường"}
+          <br />
+          Giai đoạn 1: chỉ quét, chưa xóa
+        </div>
+      </nav>
+      <main className="content">
+        {page === "overview" && (
+          <Overview drives={drives} scan={scan} info={info} onScan={startScan} onAnalyze={openAnalyzer} onOpenCleanup={() => setPage("cleanup")} />
+        )}
+        {page === "cleanup" && <Cleanup scan={scan} onScan={startScan} info={info} />}
+        {page === "analyzer" && <Analyzer drives={drives} initialTarget={analyzeTarget} />}
+        {page === "history" && <History />}
+        {page === "settings" && <Settings info={info} />}
+      </main>
+    </div>
+  );
+}

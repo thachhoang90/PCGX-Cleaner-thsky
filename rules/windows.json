@@ -1,0 +1,428 @@
+{
+  "version": "2026.12.28",
+  "os": "windows",
+  "rules": [
+    {
+      "id": "win.temp.user",
+      "name": "Tệp tạm người dùng",
+      "group": "system",
+      "paths": [
+        "%TEMP%",
+        "%LOCALAPPDATA%\\Temp"
+      ],
+      "level": "safe",
+      "description": "Tệp tạm của phần mềm. Chỉ tính tệp cũ hơn 24 giờ.",
+      "min_age_hours": 24
+    },
+    {
+      "id": "win.temp.system",
+      "name": "Tệp tạm hệ thống",
+      "group": "system",
+      "paths": [
+        "%WINDIR%\\Temp"
+      ],
+      "level": "safe",
+      "description": "Tệp tạm của Windows và dịch vụ. Chỉ tính tệp cũ hơn 24 giờ.",
+      "min_age_hours": 24,
+      "needs_admin": true
+    },
+    {
+      "id": "win.thumbcache",
+      "name": "Bộ đệm hình thu nhỏ",
+      "group": "system",
+      "paths": [
+        "%LOCALAPPDATA%\\Microsoft\\Windows\\Explorer"
+      ],
+      "level": "safe",
+      "description": "Explorer tạo lại khi mở thư mục ảnh. Tệp đang bị Explorer khóa sẽ được bỏ qua khi dọn.",
+      "file_patterns": [
+        "thumbcache_*.db",
+        "iconcache_*.db"
+      ],
+      "recursive": false
+    },
+    {
+      "id": "win.wer.user",
+      "name": "Báo cáo lỗi Windows (người dùng)",
+      "group": "system",
+      "paths": [
+        "%LOCALAPPDATA%\\Microsoft\\Windows\\WER"
+      ],
+      "level": "safe",
+      "description": "Báo cáo lỗi phần mềm đã gửi hoặc chờ gửi cho Microsoft."
+    },
+    {
+      "id": "win.wer.system",
+      "name": "Báo cáo lỗi Windows (hệ thống)",
+      "group": "system",
+      "paths": [
+        "%PROGRAMDATA%\\Microsoft\\Windows\\WER\\ReportArchive",
+        "%PROGRAMDATA%\\Microsoft\\Windows\\WER\\ReportQueue"
+      ],
+      "level": "safe",
+      "description": "Báo cáo lỗi của dịch vụ và hệ thống.",
+      "needs_admin": true
+    },
+    {
+      "id": "win.crashdumps",
+      "name": "Bản kết xuất lỗi phần mềm",
+      "group": "system",
+      "paths": [
+        "%LOCALAPPDATA%\\CrashDumps"
+      ],
+      "level": "safe",
+      "description": "Dữ liệu ghi lại khi phần mềm bị treo. Lập trình viên có thể cần để gỡ lỗi."
+    },
+    {
+      "id": "win.minidump",
+      "name": "Bản kết xuất lỗi màn hình xanh",
+      "group": "system",
+      "paths": [
+        "%WINDIR%\\Minidump",
+        "%WINDIR%\\MEMORY.DMP"
+      ],
+      "level": "safe",
+      "description": "Ghi lại khi Windows gặp lỗi nghiêm trọng. Chỉ cần khi đang tìm nguyên nhân lỗi.",
+      "needs_admin": true
+    },
+    {
+      "id": "win.wu.download",
+      "name": "Bộ đệm tải Windows Update",
+      "group": "system",
+      "paths": [
+        "%WINDIR%\\SoftwareDistribution\\Download"
+      ],
+      "level": "review",
+      "description": "Gói cập nhật đã tải. Khi dọn phải dừng dịch vụ Windows Update trước, không dọn lúc đang cập nhật.",
+      "needs_admin": true
+    },
+    {
+      "id": "win.cbs.logs",
+      "name": "Nhật ký cài đặt Windows cũ",
+      "group": "system",
+      "paths": [
+        "%WINDIR%\\Logs\\CBS"
+      ],
+      "level": "review",
+      "description": "Nhật ký và bản nén nhật ký của trình cài đặt thành phần, cũ hơn 7 ngày.",
+      "file_patterns": [
+        "*.log",
+        "*.cab"
+      ],
+      "min_age_hours": 168,
+      "needs_admin": true
+    },
+    {
+      "id": "win.d3dscache",
+      "name": "Bộ đệm shader DirectX",
+      "group": "system",
+      "paths": [
+        "%LOCALAPPDATA%\\D3DSCache"
+      ],
+      "level": "safe",
+      "description": "Tự sinh lại. Game có thể giật nhẹ ở lần chạy đầu sau khi dọn."
+    },
+    {
+      "id": "win.gpu.nvidia",
+      "name": "Bộ đệm shader NVIDIA",
+      "group": "system",
+      "paths": [
+        "%LOCALAPPDATA%\\NVIDIA\\DXCache",
+        "%LOCALAPPDATA%\\NVIDIA\\GLCache"
+      ],
+      "level": "safe",
+      "description": "Tự sinh lại khi chạy game hoặc phần mềm đồ họa."
+    },
+    {
+      "id": "win.gpu.amd",
+      "name": "Bộ đệm shader AMD",
+      "group": "system",
+      "paths": [
+        "%LOCALAPPDATA%\\AMD\\DxCache",
+        "%LOCALAPPDATA%\\AMD\\DxcCache",
+        "%LOCALAPPDATA%\\AMD\\VkCache"
+      ],
+      "level": "safe",
+      "description": "Tự sinh lại khi chạy game hoặc phần mềm đồ họa.",
+      "uncertain": true
+    },
+    {
+      "id": "win.windows.old",
+      "name": "Bản Windows cũ (Windows.old)",
+      "group": "system",
+      "paths": [
+        "%SYSTEMDRIVE%\\Windows.old"
+      ],
+      "level": "review",
+      "description": "Dọn xong sẽ không quay về được bản Windows trước khi nâng cấp. Sẽ dọn bằng công cụ của Windows ở giai đoạn 4.",
+      "needs_admin": true
+    },
+    {
+      "id": "win.msocache",
+      "name": "Nguồn cài đặt Office cũ (MSOCache)",
+      "group": "system",
+      "paths": [
+        "%SYSTEMDRIVE%\\MSOCache"
+      ],
+      "level": "danger",
+      "description": "Office cần thư mục này để tự sửa lỗi và cập nhật.",
+      "needs_admin": true
+    },
+    {
+      "id": "browser.chrome",
+      "name": "Google Chrome: bộ nhớ đệm",
+      "group": "browser",
+      "paths": [
+        "%LOCALAPPDATA%\\Google\\Chrome\\User Data\\*\\Cache",
+        "%LOCALAPPDATA%\\Google\\Chrome\\User Data\\*\\Code Cache",
+        "%LOCALAPPDATA%\\Google\\Chrome\\User Data\\*\\GPUCache",
+        "%LOCALAPPDATA%\\Google\\Chrome\\User Data\\ShaderCache",
+        "%LOCALAPPDATA%\\Google\\Chrome\\User Data\\GrShaderCache"
+      ],
+      "level": "safe",
+      "description": "Ảnh, mã trang web đã tải. Không đụng mật khẩu, lịch sử, cookie, dấu trang, tiện ích.",
+      "owner_processes": [
+        "chrome.exe"
+      ]
+    },
+    {
+      "id": "browser.edge",
+      "name": "Microsoft Edge: bộ nhớ đệm",
+      "group": "browser",
+      "paths": [
+        "%LOCALAPPDATA%\\Microsoft\\Edge\\User Data\\*\\Cache",
+        "%LOCALAPPDATA%\\Microsoft\\Edge\\User Data\\*\\Code Cache",
+        "%LOCALAPPDATA%\\Microsoft\\Edge\\User Data\\*\\GPUCache",
+        "%LOCALAPPDATA%\\Microsoft\\Edge\\User Data\\ShaderCache",
+        "%LOCALAPPDATA%\\Microsoft\\Edge\\User Data\\GrShaderCache"
+      ],
+      "level": "safe",
+      "description": "Ảnh, mã trang web đã tải. Không đụng mật khẩu, lịch sử, cookie, dấu trang, tiện ích.",
+      "owner_processes": [
+        "msedge.exe"
+      ]
+    },
+    {
+      "id": "browser.brave",
+      "name": "Brave: bộ nhớ đệm",
+      "group": "browser",
+      "paths": [
+        "%LOCALAPPDATA%\\BraveSoftware\\Brave-Browser\\User Data\\*\\Cache",
+        "%LOCALAPPDATA%\\BraveSoftware\\Brave-Browser\\User Data\\*\\Code Cache",
+        "%LOCALAPPDATA%\\BraveSoftware\\Brave-Browser\\User Data\\*\\GPUCache",
+        "%LOCALAPPDATA%\\BraveSoftware\\Brave-Browser\\User Data\\ShaderCache",
+        "%LOCALAPPDATA%\\BraveSoftware\\Brave-Browser\\User Data\\GrShaderCache"
+      ],
+      "level": "safe",
+      "description": "Ảnh, mã trang web đã tải. Không đụng mật khẩu, lịch sử, cookie, dấu trang, tiện ích.",
+      "owner_processes": [
+        "brave.exe"
+      ]
+    },
+    {
+      "id": "browser.coccoc",
+      "name": "Cốc Cốc: bộ nhớ đệm",
+      "group": "browser",
+      "paths": [
+        "%LOCALAPPDATA%\\CocCoc\\Browser\\User Data\\*\\Cache",
+        "%LOCALAPPDATA%\\CocCoc\\Browser\\User Data\\*\\Code Cache",
+        "%LOCALAPPDATA%\\CocCoc\\Browser\\User Data\\*\\GPUCache",
+        "%LOCALAPPDATA%\\CocCoc\\Browser\\User Data\\ShaderCache",
+        "%LOCALAPPDATA%\\CocCoc\\Browser\\User Data\\GrShaderCache"
+      ],
+      "level": "safe",
+      "description": "Ảnh, mã trang web đã tải. Không đụng mật khẩu, lịch sử, cookie, dấu trang, tiện ích.",
+      "owner_processes": [
+        "browser.exe"
+      ],
+      "uncertain": true
+    },
+    {
+      "id": "browser.firefox",
+      "name": "Firefox: bộ nhớ đệm",
+      "group": "browser",
+      "paths": [
+        "%LOCALAPPDATA%\\Mozilla\\Firefox\\Profiles\\*\\cache2"
+      ],
+      "level": "safe",
+      "description": "Ảnh, mã trang web đã tải. Hồ sơ Firefox thật nằm ở Roaming và không bị đụng tới.",
+      "owner_processes": [
+        "firefox.exe"
+      ]
+    },
+    {
+      "id": "browser.serviceworker",
+      "name": "Bộ nhớ của ứng dụng web (Service Worker)",
+      "group": "browser",
+      "paths": [
+        "%LOCALAPPDATA%\\Google\\Chrome\\User Data\\*\\Service Worker\\CacheStorage",
+        "%LOCALAPPDATA%\\Microsoft\\Edge\\User Data\\*\\Service Worker\\CacheStorage",
+        "%LOCALAPPDATA%\\BraveSoftware\\Brave-Browser\\User Data\\*\\Service Worker\\CacheStorage",
+        "%LOCALAPPDATA%\\CocCoc\\Browser\\User Data\\*\\Service Worker\\CacheStorage"
+      ],
+      "level": "review",
+      "description": "Có thể chứa dữ liệu để web app dùng khi mất mạng.",
+      "owner_processes": [
+        "chrome.exe",
+        "msedge.exe",
+        "brave.exe",
+        "browser.exe"
+      ]
+    },
+    {
+      "id": "app.vscode",
+      "name": "Visual Studio Code: cache",
+      "group": "app",
+      "paths": [
+        "%APPDATA%\\Code\\Cache",
+        "%APPDATA%\\Code\\Code Cache",
+        "%APPDATA%\\Code\\GPUCache",
+        "%APPDATA%\\Code\\logs",
+        "%APPDATA%\\Code\\CachedData",
+        "%APPDATA%\\Code\\CachedExtensionVSIXs"
+      ],
+      "level": "safe",
+      "description": "Không đụng cài đặt và tiện ích của VS Code.",
+      "owner_processes": [
+        "code.exe"
+      ]
+    },
+    {
+      "id": "app.discord",
+      "name": "Discord: cache",
+      "group": "app",
+      "paths": [
+        "%APPDATA%\\discord\\Cache",
+        "%APPDATA%\\discord\\Code Cache",
+        "%APPDATA%\\discord\\GPUCache"
+      ],
+      "level": "safe",
+      "description": "Ảnh và mã đã tải. Tin nhắn nằm trên máy chủ Discord.",
+      "owner_processes": [
+        "discord.exe"
+      ]
+    },
+    {
+      "id": "app.slack",
+      "name": "Slack: cache",
+      "group": "app",
+      "paths": [
+        "%APPDATA%\\Slack\\Cache",
+        "%APPDATA%\\Slack\\Code Cache",
+        "%APPDATA%\\Slack\\GPUCache",
+        "%APPDATA%\\Slack\\logs"
+      ],
+      "level": "safe",
+      "description": "Ảnh, mã đã tải và nhật ký.",
+      "owner_processes": [
+        "slack.exe"
+      ]
+    },
+    {
+      "id": "app.claude",
+      "name": "Claude: nhật ký và cache",
+      "group": "app",
+      "paths": [
+        "%APPDATA%\\Claude\\Cache",
+        "%APPDATA%\\Claude\\Code Cache",
+        "%APPDATA%\\Claude\\GPUCache",
+        "%APPDATA%\\Claude\\logs"
+      ],
+      "level": "safe",
+      "description": "Chỉ thư mục cache và logs. Ổ đĩa ảo của Claude luôn được bảo vệ.",
+      "owner_processes": [
+        "claude.exe"
+      ],
+      "uncertain": true
+    },
+    {
+      "id": "app.teams.classic",
+      "name": "Microsoft Teams (bản cũ): cache",
+      "group": "app",
+      "paths": [
+        "%APPDATA%\\Microsoft\\Teams\\Cache",
+        "%APPDATA%\\Microsoft\\Teams\\Code Cache",
+        "%APPDATA%\\Microsoft\\Teams\\GPUCache"
+      ],
+      "level": "safe",
+      "description": "Cache của Teams bản cổ điển.",
+      "owner_processes": [
+        "teams.exe"
+      ]
+    },
+    {
+      "id": "app.updater.pending",
+      "name": "Bộ cài chờ của trình cập nhật",
+      "group": "app",
+      "paths": [
+        "%LOCALAPPDATA%\\*-updater\\pending"
+      ],
+      "level": "review",
+      "description": "Bộ cài bản mới mà trình cập nhật đã tải về. Chỉ nên dọn khi phần mềm đã lên bản mới.",
+      "uncertain": true
+    },
+    {
+      "id": "app.unityhub.templates",
+      "name": "Unity Hub: mẫu dự án đã tải",
+      "group": "app",
+      "paths": [
+        "%APPDATA%\\UnityHub\\Templates"
+      ],
+      "level": "review",
+      "description": "Unity Hub tải lại khi tạo dự án mới.",
+      "owner_processes": [
+        "unity hub.exe"
+      ]
+    },
+    {
+      "id": "dev.npm",
+      "name": "npm: bộ đệm gói",
+      "group": "dev",
+      "paths": [
+        "%LOCALAPPDATA%\\npm-cache"
+      ],
+      "level": "review",
+      "description": "Tải lại được nhưng cài gói lần sau chậm hơn."
+    },
+    {
+      "id": "dev.pip",
+      "name": "pip: bộ đệm gói Python",
+      "group": "dev",
+      "paths": [
+        "%LOCALAPPDATA%\\pip\\Cache"
+      ],
+      "level": "review",
+      "description": "Tải lại được nhưng cài gói lần sau chậm hơn."
+    },
+    {
+      "id": "dev.nuget",
+      "name": "NuGet: bộ đệm gói",
+      "group": "dev",
+      "paths": [
+        "%LOCALAPPDATA%\\NuGet\\v3-cache"
+      ],
+      "level": "review",
+      "description": "Tải lại được nhưng build lần sau chậm hơn."
+    },
+    {
+      "id": "dev.yarn",
+      "name": "Yarn: bộ đệm gói",
+      "group": "dev",
+      "paths": [
+        "%LOCALAPPDATA%\\Yarn\\Cache"
+      ],
+      "level": "review",
+      "description": "Tải lại được nhưng cài gói lần sau chậm hơn."
+    },
+    {
+      "id": "dev.gradle",
+      "name": "Gradle: bộ đệm",
+      "group": "dev",
+      "paths": [
+        "%USERPROFILE%\\.gradle\\caches"
+      ],
+      "level": "review",
+      "description": "Tải lại được nhưng build Android lần sau chậm hơn."
+    }
+  ]
+}

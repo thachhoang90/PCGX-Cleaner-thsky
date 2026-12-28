@@ -1,0 +1,100 @@
+{
+  "version": "2026.12.28",
+  "os": "macos",
+  "rules": [
+    {
+      "id": "mac.caches.user",
+      "name": "Cache người dùng",
+      "group": "system",
+      "paths": [
+        "~/Library/Caches"
+      ],
+      "level": "safe",
+      "description": "Apple quy định app phải tự tạo lại được nội dung thư mục này."
+    },
+    {
+      "id": "mac.caches.sandbox",
+      "name": "Cache của app chạy trong sandbox",
+      "group": "app",
+      "paths": [
+        "~/Library/Containers/*/Data/Library/Caches"
+      ],
+      "level": "safe",
+      "description": "Cần quyền Full Disk Access để quét đủ."
+    },
+    {
+      "id": "mac.logs.user",
+      "name": "Nhật ký người dùng",
+      "group": "system",
+      "paths": [
+        "~/Library/Logs"
+      ],
+      "level": "safe",
+      "description": "Nhật ký và báo cáo lỗi của phần mềm."
+    },
+    {
+      "id": "mac.logs.system",
+      "name": "Nhật ký hệ thống",
+      "group": "system",
+      "paths": [
+        "/Library/Logs"
+      ],
+      "level": "safe",
+      "description": "Nhật ký và báo cáo lỗi của hệ thống.",
+      "needs_admin": true
+    },
+    {
+      "id": "mac.xcode.deriveddata",
+      "name": "Xcode: DerivedData",
+      "group": "dev",
+      "paths": [
+        "~/Library/Developer/Xcode/DerivedData"
+      ],
+      "level": "safe",
+      "description": "Kết quả build tạm, Xcode tạo lại.",
+      "owner_processes": [
+        "xcode"
+      ]
+    },
+    {
+      "id": "mac.xcode.devicesupport",
+      "name": "Xcode: dữ liệu hỗ trợ thiết bị iOS",
+      "group": "dev",
+      "paths": [
+        "~/Library/Developer/Xcode/iOS DeviceSupport"
+      ],
+      "level": "review",
+      "description": "Xcode tải lại khi cắm thiết bị."
+    },
+    {
+      "id": "mac.simulator.caches",
+      "name": "Bộ đệm trình giả lập iOS",
+      "group": "dev",
+      "paths": [
+        "~/Library/Developer/CoreSimulator/Caches"
+      ],
+      "level": "review",
+      "description": "Tạo lại khi chạy trình giả lập."
+    },
+    {
+      "id": "mac.mail.downloads",
+      "name": "Tệp đính kèm Mail đã tải",
+      "group": "app",
+      "paths": [
+        "~/Library/Containers/com.apple.mail/Data/Library/Mail Downloads"
+      ],
+      "level": "review",
+      "description": "Bản tải tạm của tệp đính kèm; bản gốc vẫn trong thư."
+    },
+    {
+      "id": "mac.ios.backups",
+      "name": "Bản sao lưu iPhone, iPad",
+      "group": "app",
+      "paths": [
+        "~/Library/Application Support/MobileSync/Backup"
+      ],
+      "level": "danger",
+      "description": "Có thể là bản sao lưu duy nhất của điện thoại."
+    }
+  ]
+}
