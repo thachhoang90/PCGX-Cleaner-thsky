@@ -2407,7 +2407,7 @@ dependencies = [
 
 [[package]]
 name = "pcgx-cleaner"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "libc",
  "pcgx-core",
@@ -2424,7 +2424,7 @@ dependencies = [
 
 [[package]]
 name = "pcgx-core"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "blake3",
  "glob",
@@ -2434,6 +2434,7 @@ dependencies = [
  "serde_json",
  "tempfile",
  "thiserror 2.0.26",
+ "windows-sys 0.59.0",
 ]
 
 [[package]]

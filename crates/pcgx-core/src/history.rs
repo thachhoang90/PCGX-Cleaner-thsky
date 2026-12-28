@@ -22,6 +22,8 @@ pub enum Action {
     WouldQuarantine,
     /// Người dùng chuyển vào thùng rác của hệ điều hành (lấy lại trong Recycle Bin hoặc Trash).
     Trashed,
+    /// Tệp đang bị khóa: đã hẹn Windows xóa ở lần khởi động lại tới.
+    DeleteOnReboot,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -51,6 +53,17 @@ pub struct Session {
     pub trashed_size: u64,
     #[serde(default)]
     pub trashed_count: u64,
+    /// Số tệp hẹn xóa khi khởi động lại và dung lượng của chúng.
+    #[serde(default)]
+    pub reboot_count: u64,
+    #[serde(default)]
+    pub reboot_size: u64,
+    /// Tên tác vụ hệ thống (Windows Update, DISM, Windows.old), rỗng với lần dọn thường.
+    #[serde(default)]
+    pub task: Option<String>,
+    /// Ghi chú thêm của tác vụ hệ thống, ví dụ dung lượng chỉ là ước tính.
+    #[serde(default)]
+    pub note: Option<String>,
     pub entries: Vec<JournalEntry>,
 }
 
@@ -67,6 +80,10 @@ pub struct SessionSummary {
     pub skipped_count: u64,
     pub trashed_size: u64,
     pub trashed_count: u64,
+    pub reboot_count: u64,
+    pub reboot_size: u64,
+    pub task: Option<String>,
+    pub note: Option<String>,
     /// Dung lượng còn đang cách ly (chưa khôi phục, chưa xóa hẳn).
     pub in_quarantine_size: u64,
     pub in_quarantine_count: u64,
@@ -177,6 +194,10 @@ impl Store {
                     skipped_count: s.skipped_count,
                     trashed_size: s.trashed_size,
                     trashed_count: s.trashed_count,
+                    reboot_count: s.reboot_count,
+                    reboot_size: s.reboot_size,
+                    task: s.task.clone(),
+                    note: s.note.clone(),
                     in_quarantine_size: live.iter().map(|e| e.size).sum(),
                     in_quarantine_count: live.len() as u64,
                     expires_at: if live.is_empty() { 0 } else { s.started_at + keep_days as i64 * 86_400 },

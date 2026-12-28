@@ -141,6 +141,9 @@ export default function History() {
                     <th scope="row" className="row-head nowrap">
                       {dateTime(s.started_at)}
                       {s.dry_run && <span className="tag">Chạy thử</span>}
+                      {s.task && <div className="small">{s.task}</div>}
+                      {s.task && s.note && <div className="muted small wrap">{s.note}</div>}
+                      {s.reboot_count > 0 && <div className="muted small">Hẹn xóa khi khởi động lại {num(s.reboot_count)} tệp</div>}
                     </th>
                     <td className="right">{bytes(s.deleted_size)}</td>
                     <td className="right">{bytes(s.quarantined_size)}</td>

@@ -1,5 +1,5 @@
 {
-  "version": "2026.12.28.2",
+  "version": "2026.12.28.3",
   "os": "windows",
   "rules": [
     {
@@ -93,9 +93,9 @@
         "%WINDIR%\\SoftwareDistribution\\Download"
       ],
       "level": "review",
-      "description": "Gói cập nhật đã tải. Khi dọn phải dừng dịch vụ Windows Update trước, không dọn lúc đang cập nhật.",
+      "description": "Gói cập nhật đã tải. Dọn ở trang Tác vụ hệ thống, không dọn lúc Windows đang cập nhật.",
       "needs_admin": true,
-      "clean_disabled": "Nhóm này sẽ dọn được ở giai đoạn 4, khi app tự dừng và bật lại dịch vụ Windows Update."
+      "clean_disabled": "Dọn ở trang Tác vụ hệ thống: app tự dừng dịch vụ Windows Update, dọn rồi bật lại."
     },
     {
       "id": "win.cbs.logs",
@@ -155,9 +155,9 @@
         "%SYSTEMDRIVE%\\Windows.old"
       ],
       "level": "review",
-      "description": "Dọn xong sẽ không quay về được bản Windows trước khi nâng cấp. Sẽ dọn bằng công cụ của Windows ở giai đoạn 4.",
+      "description": "Dọn xong sẽ không quay về được bản Windows trước khi nâng cấp. Dọn ở trang Tác vụ hệ thống, bằng công cụ của Windows.",
       "needs_admin": true,
-      "clean_disabled": "Windows.old phải dọn bằng công cụ của Windows, sẽ có ở giai đoạn 4."
+      "clean_disabled": "Windows.old dọn ở trang Tác vụ hệ thống, bằng công cụ của Windows."
     },
     {
       "id": "win.msocache",

@@ -91,6 +91,22 @@ export default function Settings({ info, settings, onSaved }: Props) {
                 <span className="muted">Cho chọn nhóm Nguy hiểm, kèm hộp thoại cảnh báo. Vùng cấm vẫn luôn bị chặn.</span>
               </span>
             </label>
+            {info?.os === "windows" && (
+              <label className="option">
+                <input
+                  type="checkbox"
+                  role="switch"
+                  checked={settings.delete_locked_on_reboot}
+                  onChange={(e) => save({ delete_locked_on_reboot: e.target.checked })}
+                />
+                <span>
+                  <strong>Xóa khi khởi động lại</strong>
+                  <span className="muted">
+                    Cache An toàn đang bị phần mềm khác giữ thì hẹn Windows xóa ở lần khởi động lại tới. Chỉ có tác dụng khi app chạy với quyền quản trị.
+                  </span>
+                </span>
+              </label>
+            )}
           </section>
 
           <section className="card">

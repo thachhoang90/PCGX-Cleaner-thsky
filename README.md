@@ -2,9 +2,20 @@
 
 Ứng dụng dọn dẹp máy tính cho Windows và macOS: quét tệp rác, cache do hệ điều hành và phần mềm sinh ra, phân tích ổ đĩa theo thể loại tệp, và chỉ đề xuất xóa những gì chắc chắn an toàn.
 
-## Trạng thái: bản 0.3 (giai đoạn 3, phân tích ổ đĩa nâng cao)
+## Trạng thái: bản 0.4 (giai đoạn 4, tác vụ hệ thống của Windows)
 
-Bản 0.3 thêm:
+Bản 0.4 thêm trang Tác vụ hệ thống (chỉ Windows, cần quyền quản trị):
+
+- Nút "Mở lại với quyền quản trị": Windows hỏi xác nhận, app đóng và mở lại với quyền quản trị. App không bao giờ tự nâng quyền.
+- Dọn bộ đệm Windows Update: không dọn khi Windows đang cài cập nhật hoặc chờ khởi động lại; dừng dịch vụ Windows Update và BITS, xóa nội dung SoftwareDistribution\Download (không đi theo liên kết, bỏ qua vùng cấm), rồi bật lại đúng các dịch vụ đã chạy trước đó.
+- Dọn thành phần cũ của Windows bằng DISM /StartComponentCleanup, có nút Phân tích (DISM /AnalyzeComponentStore) và thanh tiến độ. Không dùng /ResetBase nên vẫn gỡ được bản cập nhật đã cài.
+- Gỡ Windows.old bằng Disk Cleanup của Windows (cleanmgr /sagerun, chỉ chọn mục bản Windows trước đó). Phải tích xác nhận trước. App ghi tạm một giá trị StateFlags6573 trong sổ đăng ký cho Disk Cleanup và xóa đi ngay khi xong.
+- Cài đặt "Xóa khi khởi động lại": cache An toàn đang bị khóa thì hẹn Windows xóa ở lần khởi động lại tới (chỉ khi app có quyền quản trị).
+- Mỗi tác vụ ghi vào Lịch sử. Chế độ Chạy thử cũng áp dụng cho các tác vụ này.
+
+Chưa kiểm tra trên máy thật: cách gọi Disk Cleanup cho Windows.old có thể khác trên các bản Windows 11 mới; nếu máy không có Disk Cleanup, app hướng dẫn gỡ trong Settings.
+
+Từ bản 0.3:
 
 - Bộ duyệt thư mục mới chạy song song, lấy kích thước tệp ngay từ lúc liệt kê thư mục, không mở từng tệp. Trên Linux tốc độ ngang bản cũ; trên Windows kỳ vọng nhanh hơn nhưng chưa đo trên máy thật. Chưa đọc MFT trực tiếp.
 - Sơ đồ khối: mỗi ô là một thư mục, ô càng to thư mục càng nặng, bấm vào để đi sâu (4 tầng, 40 thư mục con lớn nhất mỗi tầng), có thanh đường dẫn để quay lại.
@@ -18,7 +29,6 @@ Từ bản 0.2:
 - Hộp thoại xác nhận trước mỗi lần dọn: nhóm Nguy hiểm phải bật chế độ chuyên gia và tích "Tôi hiểu"; phần mềm chủ đang chạy thì nhóm đó bị bỏ qua, trừ khi anh cho dọn phần không bị khóa.
 - Lịch sử và hoàn tác: nhật ký từng lần dọn, danh sách tệp đang cách ly, khôi phục hoặc xóa hẳn. Không ghi đè nếu chỗ cũ đã có tệp mới.
 - Cài đặt: cách xóa, số ngày giữ cách ly, chế độ Chạy thử, chế độ chuyên gia, thư mục muốn giữ.
-- Bộ đệm Windows Update và Windows.old vẫn chỉ quét, sẽ dọn ở giai đoạn 4.
 
 Từ bản 0.1:
 
@@ -37,7 +47,7 @@ Mỗi lần có mã mới, GitHub Actions tự đóng gói bộ cài.
 2. Kéo xuống mục Artifacts, tải `PCGX-Cleaner-Windows` hoặc `PCGX-Cleaner-macOS` (cần đăng nhập GitHub).
 3. Giải nén.
 
-Windows: chạy tệp `PCGX Cleaner_0.3.0_x64-setup.exe`. Bản chưa ký số nên Windows SmartScreen sẽ cảnh báo: bấm "More info" rồi "Run anyway". Muốn đọc đủ các thư mục cần quyền quản trị, bấm chuột phải vào PCGX Cleaner và chọn "Run as administrator".
+Windows: chạy tệp `PCGX Cleaner_0.4.0_x64-setup.exe`. Bản chưa ký số nên Windows SmartScreen sẽ cảnh báo: bấm "More info" rồi "Run anyway". Muốn đọc đủ các thư mục cần quyền quản trị và dùng trang Tác vụ hệ thống, bấm "Mở lại với quyền quản trị" trong app, hoặc bấm chuột phải vào PCGX Cleaner và chọn "Run as administrator".
 
 macOS: mở tệp `.dmg`, kéo PCGX Cleaner vào Applications. Bản chưa ký số nên lần đầu phải bấm chuột phải vào ứng dụng, chọn Open rồi Open. Để quét đủ cache của các ứng dụng sandbox, bật Full Disk Access cho PCGX Cleaner trong System Settings > Privacy & Security.
 
@@ -87,7 +97,7 @@ Kiểm thử `no_windows_rule_points_into_protected_zone` sẽ báo lỗi nếu 
 | 1 | Lõi quét, bộ luật Windows, giao diện, bộ cài chạy thử | Xong (0.1) |
 | 2 | Xóa an toàn: kiểm tra tệp đang mở, cách ly 7 ngày, lịch sử, hoàn tác, hộp thoại cảnh báo | Xong (0.2) |
 | 3 | Phân tích ổ đĩa nâng cao: duyệt song song, sơ đồ khối, chuyển tệp vào thùng rác, tệp trùng (chưa đọc MFT) | Xong (0.3) |
-| 4 | Tác vụ cần quyền quản trị: Windows Update, DISM, Windows.old | Chưa làm |
+| 4 | Tác vụ cần quyền quản trị: Windows Update, DISM, Windows.old, xóa khi khởi động lại | Xong (0.4) |
 | 5 | Hoàn thiện bản macOS | Chưa làm |
 | 6 | Cập nhật bộ luật tự động, ký số, hướng dẫn sử dụng | Chưa làm |
 

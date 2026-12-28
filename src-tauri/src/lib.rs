@@ -1,5 +1,6 @@
 //! Lớp ứng dụng Tauri: nối lõi pcgx-core với giao diện.
-//! Giai đoạn 2: thêm dọn rác, cách ly, lịch sử, khôi phục và cài đặt.
+//! Giai đoạn 2: dọn rác, cách ly, lịch sử, khôi phục và cài đặt.
+//! Giai đoạn 3: sơ đồ khối, thùng rác, tệp trùng. Giai đoạn 4: tác vụ hệ thống.
 
 use pcgx_core::analyze::{analyze_disk, AnalyzeOptions, DiskReport};
 use pcgx_core::clean::{clean, CleanOptions, CleanReport, CleanRequest};
@@ -18,6 +19,7 @@ use tauri::{AppHandle, Emitter, Manager, State};
 
 mod elevation;
 mod settings;
+mod systask;
 use settings::Settings;
 
 #[derive(Default)]
@@ -191,9 +193,15 @@ async fn run_clean(app: AppHandle, state: State<'_, AppState>, request: CleanReq
             safe_action: settings.safe_action,
             expert_mode: settings.expert_mode,
             danger_ack: if settings.expert_mode { request.danger_ack } else { vec![] },
+            delete_locked_on_reboot: settings.delete_locked_on_reboot,
             ..request
         };
-        let opts = CleanOptions { running_processes: running_processes(), now: 0, session_id: String::new() };
+        let opts = CleanOptions {
+            running_processes: running_processes(),
+            now: 0,
+            session_id: String::new(),
+            elevated: elevation::is_elevated(),
+        };
         clean(&rules, &env, &prot, &req, &opts, &store, &cancel, |p| {
             let _ = app.emit("clean-progress", &p);
         })
@@ -280,6 +288,10 @@ async fn trash_files(app: AppHandle, state: State<'_, AppState>, paths: Vec<Stri
                 skipped_count: rep.refused.len() as u64,
                 trashed_size: rep.trashed_size,
                 trashed_count: rep.trashed,
+                reboot_count: 0,
+                reboot_size: 0,
+                task: None,
+                note: None,
                 entries,
             });
         }
@@ -288,6 +300,145 @@ async fn trash_files(app: AppHandle, state: State<'_, AppState>, paths: Vec<Stri
     .await;
     busy.store(false, Ordering::SeqCst);
     res.map_err(|e| format!("Lỗi khi chuyển vào thùng rác: {e}"))
+}
+
+// ---------- Giai đoạn 4: tác vụ hệ thống ----------
+
+const ONLY_WINDOWS: &str = "Tác vụ này chỉ có trên Windows.";
+const NEED_ADMIN: &str = "Cần mở lại PCGX Cleaner với quyền quản trị trước.";
+
+#[tauri::command]
+async fn system_tasks_status() -> Result<systask::SysStatus, String> {
+    #[cfg(windows)]
+    {
+        let elevated = elevation::is_elevated();
+        return tauri::async_runtime::spawn_blocking(move || systask::win::status(elevated))
+            .await
+            .map_err(|e| e.to_string());
+    }
+    #[allow(unreachable_code)]
+    Ok(systask::SysStatus { elevated: elevation::is_elevated(), ..Default::default() })
+}
+
+#[tauri::command]
+fn relaunch_as_admin(app: AppHandle, state: State<'_, AppState>) -> Result<(), String> {
+    if state.busy.load(Ordering::SeqCst) {
+        return Err("Đang có một tác vụ chạy, anh đợi xong rồi mở lại.".into());
+    }
+    #[cfg(windows)]
+    {
+        systask::win::relaunch_as_admin()?;
+        app.exit(0);
+        return Ok(());
+    }
+    #[allow(unreachable_code)]
+    {
+        let _ = app;
+        Err(ONLY_WINDOWS.into())
+    }
+}
+
+/// Ghi một tác vụ hệ thống vào Lịch sử.
+#[allow(dead_code)]
+fn journal_task(store: &Store, rep: &systask::SysReport, entries: Vec<JournalEntry>) {
+    if rep.dry_run || (!rep.ok && entries.is_empty()) {
+        return;
+    }
+    let now = pcgx_core::fsmeta::now_secs();
+    let _ = store.save(&Session {
+        id: pcgx_core::clean::new_session_id(now),
+        started_at: now,
+        finished_at: now,
+        dry_run: false,
+        deleted_size: rep.freed,
+        deleted_count: entries.len() as u64,
+        quarantined_size: 0,
+        quarantined_count: 0,
+        skipped_count: 0,
+        trashed_size: 0,
+        trashed_count: 0,
+        reboot_count: 0,
+        reboot_size: 0,
+        task: Some(rep.task.clone()),
+        note: Some(rep.message.clone()),
+        entries,
+    });
+}
+
+#[tauri::command]
+async fn run_system_task(app: AppHandle, state: State<'_, AppState>, task: String, ack: bool) -> Result<systask::SysReport, String> {
+    if !cfg!(windows) {
+        return Err(ONLY_WINDOWS.into());
+    }
+    if !elevation::is_elevated() {
+        return Err(NEED_ADMIN.into());
+    }
+    if task == "winold" && !ack {
+        return Err("Anh cần tích xác nhận đã hiểu sẽ không quay về được bản Windows cũ.".into());
+    }
+    let settings = Settings::load(&app);
+    let store = store(&app)?;
+    begin(&state)?;
+    let busy = state.busy.clone();
+    let res = tauri::async_runtime::spawn_blocking(move || -> Result<systask::SysReport, String> {
+        #[cfg(windows)]
+        {
+            use systask::{win, SysProgress};
+            let emit = |name: &str, step: &str, percent: Option<f32>| {
+                let _ = app.emit("systask-progress", SysProgress { task: name.into(), step: step.into(), percent });
+            };
+            let dry = settings.dry_run;
+            return match task.as_str() {
+                "wu" => {
+                    let env = Env::from_system();
+                    let prot = Protector::builtin(&env).with_keep(&settings.keep_dirs);
+                    let (rep, entries) = win::clean_wu(&prot, dry, &|s| emit("wu", s, None));
+                    journal_task(&store, &rep, entries);
+                    Ok(rep)
+                }
+                "dism" => {
+                    let rep = win::dism_cleanup(dry, &|p, line| emit("dism", line, p));
+                    journal_task(&store, &rep, vec![]);
+                    Ok(rep)
+                }
+                "winold" => {
+                    let rep = win::remove_winold(dry, &|s| emit("winold", s, None));
+                    journal_task(&store, &rep, vec![]);
+                    Ok(rep)
+                }
+                _ => Err("Không có tác vụ này.".into()),
+            };
+        }
+        #[allow(unreachable_code)]
+        {
+            let _ = (app, settings, store, task);
+            Err(ONLY_WINDOWS.into())
+        }
+    })
+    .await;
+    busy.store(false, Ordering::SeqCst);
+    res.map_err(|e| format!("Tác vụ hệ thống bị lỗi: {e}"))?
+}
+
+#[tauri::command]
+async fn dism_analyze(state: State<'_, AppState>) -> Result<systask::DismAnalysis, String> {
+    if !cfg!(windows) {
+        return Err(ONLY_WINDOWS.into());
+    }
+    if !elevation::is_elevated() {
+        return Err(NEED_ADMIN.into());
+    }
+    begin(&state)?;
+    let busy = state.busy.clone();
+    let res = tauri::async_runtime::spawn_blocking(|| -> Result<systask::DismAnalysis, String> {
+        #[cfg(windows)]
+        return systask::win::dism_analyze();
+        #[allow(unreachable_code)]
+        Err(ONLY_WINDOWS.into())
+    })
+    .await;
+    busy.store(false, Ordering::SeqCst);
+    res.map_err(|e| e.to_string())?
 }
 
 fn store(app: &AppHandle) -> Result<Store, String> {
@@ -383,7 +534,11 @@ pub fn run() {
             restore_items,
             purge_items,
             run_duplicates,
-            trash_files
+            trash_files,
+            system_tasks_status,
+            relaunch_as_admin,
+            run_system_task,
+            dism_analyze
         ])
         .run(tauri::generate_context!())
         .expect("không khởi động được PCGX Cleaner");

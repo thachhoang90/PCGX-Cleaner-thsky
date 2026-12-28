@@ -4,6 +4,7 @@
 //! Quét và phân tích chỉ đọc. Mọi thao tác xóa nằm trong module `clean`,
 //! luôn quét lại và kiểm tra lại từng tệp ngay trước khi xóa.
 
+pub mod admin;
 pub mod analyze;
 pub mod category;
 pub mod clean;

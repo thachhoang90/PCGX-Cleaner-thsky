@@ -234,6 +234,11 @@ function CleanResult({ rep }: { rep: CleanReport }) {
           {rep.dry_run ? "Sẽ cách ly" : "Đã cách ly"}: {num(rep.quarantined_count)} tệp, {bytes(rep.quarantined_size)}
           {!rep.dry_run && rep.quarantined_count > 0 && " (khôi phục được trong Lịch sử và hoàn tác)"}
         </li>
+        {rep.reboot_count > 0 && (
+          <li>
+            Hẹn xóa khi khởi động lại: {num(rep.reboot_count)} tệp đang bị khóa, {bytes(rep.reboot_size)}.
+          </li>
+        )}
         {rep.locked > 0 && <li>Bỏ qua {num(rep.locked)} tệp đang được phần mềm khác mở hoặc thiếu quyền.</li>}
         {rep.failed > 0 && <li>Bỏ qua {num(rep.failed)} tệp đã thay đổi trong lúc dọn hoặc không xử lý được.</li>}
         {skipped.map((g) => (

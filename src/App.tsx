@@ -5,13 +5,15 @@ import Cleanup from "./pages/Cleanup";
 import Analyzer from "./pages/Analyzer";
 import History from "./pages/History";
 import Settings from "./pages/Settings";
+import SystemTasks from "./pages/SystemTasks";
 
-export type Page = "overview" | "cleanup" | "analyzer" | "history" | "settings";
+export type Page = "overview" | "cleanup" | "analyzer" | "system" | "history" | "settings";
 
 const NAV: { key: Page; label: string }[] = [
   { key: "overview", label: "Tổng quan" },
   { key: "cleanup", label: "Dọn rác" },
   { key: "analyzer", label: "Phân tích ổ đĩa" },
+  { key: "system", label: "Tác vụ hệ thống" },
   { key: "history", label: "Lịch sử và hoàn tác" },
   { key: "settings", label: "Cài đặt" },
 ];
@@ -65,7 +67,7 @@ export default function App() {
       <nav className="sidebar" aria-label="Điều hướng chính">
         <div className="brand">
           <span className="brand-name">PCGX Cleaner</span>
-          <span className="brand-sub">by thsky · bản {info?.app_version ?? "0.1.0"}</span>
+          <span className="brand-sub">by thsky · bản {info?.app_version ?? ""}</span>
         </div>
         {NAV.map((n) => (
           <button
@@ -92,6 +94,7 @@ export default function App() {
         )}
         {page === "cleanup" && <Cleanup scan={scan} onScan={startScan} info={info} settings={settings} />}
         {page === "analyzer" && <Analyzer drives={drives} initialTarget={analyzeTarget} />}
+        {page === "system" && <SystemTasks info={info} settings={settings} />}
         {page === "history" && <History />}
         {page === "settings" && <Settings info={info} settings={settings} onSaved={setSettings} />}
       </main>

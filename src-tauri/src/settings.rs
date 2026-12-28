@@ -25,11 +25,14 @@ pub struct Settings {
     /// Thư mục người dùng muốn giữ, không bao giờ quét hay xóa.
     #[serde(default)]
     pub keep_dirs: Vec<String>,
+    /// Cache An toàn đang bị khóa thì hẹn xóa khi khởi động lại (chỉ Windows, cần quyền quản trị).
+    #[serde(default)]
+    pub delete_locked_on_reboot: bool,
 }
 
 impl Default for Settings {
     fn default() -> Self {
-        Self { safe_action: SafeAction::Delete, quarantine_days: 7, dry_run: false, expert_mode: false, keep_dirs: vec![] }
+        Self { safe_action: SafeAction::Delete, quarantine_days: 7, dry_run: false, expert_mode: false, keep_dirs: vec![], delete_locked_on_reboot: false }
     }
 }
 

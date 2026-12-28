@@ -154,6 +154,7 @@ export interface Settings {
   dry_run: boolean;
   expert_mode: boolean;
   keep_dirs: string[];
+  delete_locked_on_reboot: boolean;
 }
 
 export interface CleanRequest {
@@ -185,6 +186,8 @@ export interface CleanReport {
   quarantined_size: number;
   locked: number;
   failed: number;
+  reboot_count: number;
+  reboot_size: number;
   groups: CleanGroup[];
   cancelled: boolean;
   journal_error: string | null;
@@ -208,6 +211,10 @@ export interface SessionSummary {
   skipped_count: number;
   trashed_size: number;
   trashed_count: number;
+  reboot_count: number;
+  reboot_size: number;
+  task: string | null;
+  note: string | null;
   in_quarantine_size: number;
   in_quarantine_count: number;
   expires_at: number;
@@ -258,6 +265,41 @@ export interface TrashReport {
   refused: { path: string; reason: string }[];
 }
 
+export interface SysStatus {
+  supported: boolean;
+  elevated: boolean;
+  wu_path: string;
+  wu_size: number;
+  wu_files: number;
+  wu_busy: string | null;
+  winold_path: string;
+  winold_exists: boolean;
+  winold_size: number;
+  cleanmgr_available: boolean;
+}
+
+export type SysTaskId = "wu" | "dism" | "winold";
+
+export interface SysReport {
+  task: string;
+  ok: boolean;
+  dry_run: boolean;
+  message: string;
+  freed: number;
+  details: string[];
+}
+
+export interface SysProgress {
+  task: SysTaskId;
+  step: string;
+  percent: number | null;
+}
+
+export interface DismAnalysis {
+  lines: [string, string][];
+  recommended: boolean | null;
+}
+
 export const api = {
   systemInfo: () => invoke<SystemInfo>("system_info"),
   rules: () => invoke<RuleSet>("get_rules"),
@@ -275,6 +317,12 @@ export const api = {
   purge: (sessionId: string, indexes: number[]) => invoke<number>("purge_items", { sessionId, indexes }),
   duplicates: (path: string, minSizeMb: number) => invoke<DupReport>("run_duplicates", { path, minSizeMb }),
   trash: (paths: string[]) => invoke<TrashReport>("trash_files", { paths }),
+  sysStatus: () => invoke<SysStatus>("system_tasks_status"),
+  relaunchAsAdmin: () => invoke<void>("relaunch_as_admin"),
+  runSysTask: (task: SysTaskId, ack: boolean) => invoke<SysReport>("run_system_task", { task, ack }),
+  dismAnalyze: () => invoke<DismAnalysis>("dism_analyze"),
+  onSysProgress: (cb: (p: SysProgress) => void): Promise<UnlistenFn> =>
+    listen<SysProgress>("systask-progress", (e) => cb(e.payload)),
   onDupesProgress: (cb: (p: DupProgress) => void): Promise<UnlistenFn> =>
     listen<DupProgress>("dupes-progress", (e) => cb(e.payload)),
   onCleanProgress: (cb: (p: CleanProgress) => void): Promise<UnlistenFn> =>

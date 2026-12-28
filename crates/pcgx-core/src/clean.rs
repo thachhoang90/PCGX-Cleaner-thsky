@@ -48,6 +48,9 @@ pub struct CleanRequest {
     /// Chế độ chuyên gia: mới cho chọn nhóm Nguy hiểm.
     #[serde(default)]
     pub expert_mode: bool,
+    /// Tệp An toàn đang bị khóa thì hẹn Windows xóa khi khởi động lại (cần quyền quản trị).
+    #[serde(default)]
+    pub delete_locked_on_reboot: bool,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -56,6 +59,8 @@ pub struct CleanOptions {
     pub now: i64,
     /// Mã phiên; rỗng thì tự tạo từ thời gian.
     pub session_id: String,
+    /// Ứng dụng đang chạy với quyền quản trị.
+    pub elevated: bool,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -77,6 +82,9 @@ pub struct CleanGroup {
     pub quarantined_size: u64,
     /// Tệp đang bị phần mềm khác mở hoặc thiếu quyền.
     pub locked: u64,
+    /// Tệp bị khóa đã được hẹn xóa khi khởi động lại.
+    pub reboot_count: u64,
+    pub reboot_size: u64,
     /// Tệp đã thay đổi giữa lúc liệt kê và lúc xóa.
     pub changed: u64,
     pub failed: u64,
@@ -94,6 +102,8 @@ pub struct CleanReport {
     pub quarantined_size: u64,
     pub locked: u64,
     pub failed: u64,
+    pub reboot_count: u64,
+    pub reboot_size: u64,
     pub groups: Vec<CleanGroup>,
     pub cancelled: bool,
     pub journal_error: Option<String>,
@@ -295,7 +305,23 @@ pub fn clean(
                                 purged: false,
                             });
                         }
-                        Err(e) if is_locked_error(&e) => g.locked += 1,
+                        Err(e) if is_locked_error(&e) => {
+                            // Chỉ tệp mức An toàn (đang ở nhánh xóa hẳn) mới được hẹn xóa khi khởi động lại.
+                            if req.delete_locked_on_reboot && opts.elevated && crate::admin::delete_on_reboot(c.path).is_ok() {
+                                g.reboot_count += 1;
+                                g.reboot_size += size;
+                                entries.push(JournalEntry {
+                                    rule_id: rule.id.clone(),
+                                    path: path_str,
+                                    size,
+                                    action: Action::DeleteOnReboot,
+                                    restored: false,
+                                    purged: false,
+                                });
+                            } else {
+                                g.locked += 1;
+                            }
+                        }
                         Err(_) => g.failed += 1,
                     }
                 }
@@ -333,6 +359,8 @@ pub fn clean(
         quarantined_size: sum(|g| g.quarantined_size),
         locked: sum(|g| g.locked),
         failed: sum(|g| g.failed + g.changed),
+        reboot_count: sum(|g| g.reboot_count),
+        reboot_size: sum(|g| g.reboot_size),
         groups,
         cancelled,
         journal_error: None,
@@ -349,6 +377,10 @@ pub fn clean(
         skipped_count: report.locked + report.failed,
         trashed_size: 0,
         trashed_count: 0,
+        reboot_count: report.reboot_count,
+        reboot_size: report.reboot_size,
+        task: None,
+        note: None,
         entries,
     };
     if let Err(e) = store.save(&session) {
