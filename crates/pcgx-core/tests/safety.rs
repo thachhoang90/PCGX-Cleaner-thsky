@@ -79,3 +79,41 @@ fn cancel_stops_scan() {
     assert!(report.cancelled);
     assert!(report.groups.is_empty());
 }
+
+#[test]
+fn duplicates_found_and_protected_excluded() {
+    use pcgx_core::dupes::find_duplicates;
+    let f = fixture();
+    let a = f.root.join("home/Pictures/anh.jpg");
+    let b = f.root.join("home/Desktop/anh (1).jpg");
+    let c = f.root.join("home/Desktop/khac.jpg"); // cùng cỡ, khác nội dung
+    let v1 = f.root.join("Local/vm1/disk.vhdx");
+    let v2 = f.root.join("Local/vm2/disk.vhdx"); // vùng cấm, không được đưa vào
+    for p in [&a, &b, &v1, &v2] {
+        std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+        std::fs::write(p, vec![7u8; 300_000]).unwrap();
+    }
+    let mut other = vec![7u8; 300_000];
+    other[150_000] = 8; // khác ở giữa: vòng băm nhanh trùng, vòng đầy đủ phải tách ra
+    std::fs::write(&c, other).unwrap();
+    let before = snapshot(&f.root);
+    let rep = find_duplicates(&f.root, &f.prot, 1024, &AtomicBool::new(false), |_| {});
+    assert_eq!(before, snapshot(&f.root), "tìm trùng không được thay đổi tệp");
+    assert_eq!(rep.groups.len(), 1, "{:?}", rep.groups);
+    let names: Vec<_> = rep.groups[0].files.iter().map(|e| e.path.clone()).collect();
+    assert!(names.iter().any(|n| n.ends_with("anh.jpg")));
+    assert!(names.iter().any(|n| n.ends_with("anh (1).jpg")));
+    assert_eq!(rep.wasted, 300_000);
+}
+
+#[test]
+fn analyzer_builds_folder_tree() {
+    let f = fixture();
+    let rep = analyze_disk(&f.root, &f.rules, &f.env, &f.prot, &AnalyzeOptions::default(), &AtomicBool::new(false), |_| {});
+    let home = rep.tree.iter().find(|d| d.path.ends_with("home") && d.depth == 1).unwrap();
+    assert_eq!(home.size, 300_000);
+    let docs = rep.tree.iter().find(|d| d.path.ends_with("Documents")).unwrap();
+    assert_eq!(docs.parent, home.path);
+    let sum_top: u64 = rep.tree.iter().filter(|d| d.depth == 1).map(|d| d.size).sum();
+    assert!(sum_top <= rep.total_size);
+}

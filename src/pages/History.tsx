@@ -50,7 +50,7 @@ export default function History() {
   monthStart.setHours(0, 0, 0, 0);
   const thisMonth = real
     .filter((s) => s.started_at * 1000 >= monthStart.getTime())
-    .reduce((a, s) => a + s.deleted_size + s.quarantined_size, 0);
+    .reduce((a, s) => a + s.deleted_size + s.quarantined_size + s.trashed_size, 0);
 
   return (
     <div className="page">
@@ -130,8 +130,9 @@ export default function History() {
                   <th scope="col" style={{ width: "14%" }} className="right">Xóa hẳn</th>
                   <th scope="col" style={{ width: "14%" }} className="right">Cách ly</th>
                   <th scope="col" style={{ width: "14%" }} className="right">Còn cách ly</th>
-                  <th scope="col" style={{ width: "12%" }} className="right">Bỏ qua</th>
-                  <th scope="col" style={{ width: "26%" }}>Thao tác</th>
+                  <th scope="col" style={{ width: "12%" }} className="right">Vào thùng rác</th>
+                  <th scope="col" style={{ width: "10%" }} className="right">Bỏ qua</th>
+                  <th scope="col" style={{ width: "16%" }}>Thao tác</th>
                 </tr>
               </thead>
               <tbody>
@@ -144,6 +145,7 @@ export default function History() {
                     <td className="right">{bytes(s.deleted_size)}</td>
                     <td className="right">{bytes(s.quarantined_size)}</td>
                     <td className="right strong">{bytes(s.in_quarantine_size)}</td>
+                    <td className="right">{bytes(s.trashed_size)}</td>
                     <td className="right">{num(s.skipped_count)} tệp</td>
                     <td>
                       {s.in_quarantine_count > 0 && (

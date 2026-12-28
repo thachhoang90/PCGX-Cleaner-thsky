@@ -99,7 +99,7 @@ pub struct CleanReport {
     pub journal_error: Option<String>,
 }
 
-fn new_session_id(now: i64) -> String {
+pub fn new_session_id(now: i64) -> String {
     // Dạng 20261228-112430-<ngẫu nhiên>, an toàn để làm tên tệp.
     let secs = now.max(0) as u64;
     let days = secs / 86_400;
@@ -347,6 +347,8 @@ pub fn clean(
         quarantined_size: report.quarantined_size,
         quarantined_count: report.quarantined_count,
         skipped_count: report.locked + report.failed,
+        trashed_size: 0,
+        trashed_count: 0,
         entries,
     };
     if let Err(e) = store.save(&session) {

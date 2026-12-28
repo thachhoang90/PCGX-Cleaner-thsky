@@ -3,7 +3,9 @@
 
 use pcgx_core::analyze::{analyze_disk, AnalyzeOptions, DiskReport};
 use pcgx_core::clean::{clean, CleanOptions, CleanReport, CleanRequest};
-use pcgx_core::history::{QuarantineItem, RestoreReport, SessionSummary, Store};
+use pcgx_core::dupes::{find_duplicates, DupReport};
+use pcgx_core::history::{Action, JournalEntry, QuarantineItem, RestoreReport, Session, SessionSummary, Store};
+use pcgx_core::trash::trash_allowed;
 use pcgx_core::rules::{builtin_rules_current, RuleSet};
 use pcgx_core::scan::{quick_scan, ScanOptions, ScanReport};
 use pcgx_core::{Env, Protector};
@@ -201,6 +203,93 @@ async fn run_clean(app: AppHandle, state: State<'_, AppState>, request: CleanReq
     res.map_err(|e| format!("Lượt dọn bị lỗi: {e}"))
 }
 
+#[tauri::command]
+async fn run_duplicates(app: AppHandle, state: State<'_, AppState>, path: String, min_size_mb: u64) -> Result<DupReport, String> {
+    let root = PathBuf::from(&path);
+    if !root.is_dir() {
+        return Err(format!("Không mở được {path}"));
+    }
+    let settings = Settings::load(&app);
+    begin(&state)?;
+    let cancel = state.cancel.clone();
+    let busy = state.busy.clone();
+    let res = tauri::async_runtime::spawn_blocking(move || {
+        let env = Env::from_system();
+        let prot = Protector::builtin(&env).with_keep(&settings.keep_dirs);
+        find_duplicates(&root, &prot, min_size_mb.max(1) * 1024 * 1024, &cancel, |p| {
+            let _ = app.emit("dupes-progress", &p);
+        })
+    })
+    .await;
+    busy.store(false, Ordering::SeqCst);
+    res.map_err(|e| format!("Tìm tệp trùng bị lỗi: {e}"))
+}
+
+#[derive(Serialize)]
+struct Refused {
+    path: String,
+    reason: String,
+}
+
+#[derive(Serialize)]
+struct TrashReport {
+    trashed: u64,
+    trashed_size: u64,
+    refused: Vec<Refused>,
+}
+
+/// Chuyển tệp của người dùng vào thùng rác của hệ điều hành. Kiểm tra vùng cấm từng tệp.
+#[tauri::command]
+async fn trash_files(app: AppHandle, state: State<'_, AppState>, paths: Vec<String>) -> Result<TrashReport, String> {
+    let settings = Settings::load(&app);
+    let store = store(&app)?;
+    begin(&state)?;
+    let busy = state.busy.clone();
+    let res = tauri::async_runtime::spawn_blocking(move || {
+        let env = Env::from_system();
+        let prot = Protector::builtin(&env).with_keep(&settings.keep_dirs);
+        let mut rep = TrashReport { trashed: 0, trashed_size: 0, refused: vec![] };
+        let mut entries = vec![];
+        for p in paths {
+            let path = PathBuf::from(&p);
+            if let Err(reason) = trash_allowed(&path, &prot) {
+                rep.refused.push(Refused { path: p, reason });
+                continue;
+            }
+            let size = std::fs::symlink_metadata(&path).map(|m| m.len()).unwrap_or(0);
+            match trash::delete(&path) {
+                Ok(()) => {
+                    rep.trashed += 1;
+                    rep.trashed_size += size;
+                    entries.push(JournalEntry { rule_id: "user".into(), path: p, size, action: Action::Trashed, restored: false, purged: false });
+                }
+                Err(e) => rep.refused.push(Refused { path: p, reason: format!("Không chuyển được: {e}") }),
+            }
+        }
+        if !entries.is_empty() {
+            let now = pcgx_core::fsmeta::now_secs();
+            let _ = store.save(&Session {
+                id: pcgx_core::clean::new_session_id(now),
+                started_at: now,
+                finished_at: now,
+                dry_run: false,
+                deleted_size: 0,
+                deleted_count: 0,
+                quarantined_size: 0,
+                quarantined_count: 0,
+                skipped_count: rep.refused.len() as u64,
+                trashed_size: rep.trashed_size,
+                trashed_count: rep.trashed,
+                entries,
+            });
+        }
+        rep
+    })
+    .await;
+    busy.store(false, Ordering::SeqCst);
+    res.map_err(|e| format!("Lỗi khi chuyển vào thùng rác: {e}"))
+}
+
 fn store(app: &AppHandle) -> Result<Store, String> {
     app.path()
         .app_local_data_dir()
@@ -292,7 +381,9 @@ pub fn run() {
             list_history,
             list_quarantine,
             restore_items,
-            purge_items
+            purge_items,
+            run_duplicates,
+            trash_files
         ])
         .run(tauri::generate_context!())
         .expect("không khởi động được PCGX Cleaner");

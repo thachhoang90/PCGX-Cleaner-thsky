@@ -101,12 +101,21 @@ export interface CategoryStat {
   size: number;
 }
 
+export interface DirStat {
+  path: string;
+  parent: string;
+  depth: number;
+  size: number;
+  files: number;
+}
+
 export interface DiskReport {
   root: string;
   total_files: number;
   total_size: number;
   categories: CategoryStat[];
   top_files: BigFile[];
+  tree: DirStat[];
   access_errors: number;
   skipped_links: number;
   duration_ms: number;
@@ -197,6 +206,8 @@ export interface SessionSummary {
   quarantined_size: number;
   quarantined_count: number;
   skipped_count: number;
+  trashed_size: number;
+  trashed_count: number;
   in_quarantine_size: number;
   in_quarantine_count: number;
   expires_at: number;
@@ -218,6 +229,35 @@ export interface RestoreReport {
   failed: string[];
 }
 
+export interface DupGroup {
+  size: number;
+  id: string;
+  files: FileEntry[];
+  wasted: number;
+}
+
+export interface DupReport {
+  root: string;
+  groups: DupGroup[];
+  wasted: number;
+  files_scanned: number;
+  files_hashed: number;
+  duration_ms: number;
+  cancelled: boolean;
+}
+
+export interface DupProgress {
+  stage: "liet_ke" | "so_sanh_nhanh" | "so_sanh_day_du";
+  done: number;
+  total: number;
+}
+
+export interface TrashReport {
+  trashed: number;
+  trashed_size: number;
+  refused: { path: string; reason: string }[];
+}
+
 export const api = {
   systemInfo: () => invoke<SystemInfo>("system_info"),
   rules: () => invoke<RuleSet>("get_rules"),
@@ -233,6 +273,10 @@ export const api = {
   quarantine: () => invoke<QuarantineItem[]>("list_quarantine"),
   restore: (sessionId: string, indexes: number[]) => invoke<RestoreReport>("restore_items", { sessionId, indexes }),
   purge: (sessionId: string, indexes: number[]) => invoke<number>("purge_items", { sessionId, indexes }),
+  duplicates: (path: string, minSizeMb: number) => invoke<DupReport>("run_duplicates", { path, minSizeMb }),
+  trash: (paths: string[]) => invoke<TrashReport>("trash_files", { paths }),
+  onDupesProgress: (cb: (p: DupProgress) => void): Promise<UnlistenFn> =>
+    listen<DupProgress>("dupes-progress", (e) => cb(e.payload)),
   onCleanProgress: (cb: (p: CleanProgress) => void): Promise<UnlistenFn> =>
     listen<CleanProgress>("clean-progress", (e) => cb(e.payload)),
   onScanProgress: (cb: (p: ScanProgress) => void): Promise<UnlistenFn> =>

@@ -7,13 +7,16 @@
 pub mod analyze;
 pub mod category;
 pub mod clean;
+pub mod dupes;
 pub mod env;
+pub mod fastwalk;
 pub mod fsmeta;
 pub mod history;
 pub mod model;
 pub mod protect;
 pub mod rules;
 pub mod scan;
+pub mod trash;
 
 pub use analyze::{analyze_disk, AnalyzeOptions, DiskReport};
 pub use env::Env;

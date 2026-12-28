@@ -20,6 +20,8 @@ pub enum Action {
     WouldDelete,
     /// Chạy thử: lẽ ra sẽ cách ly.
     WouldQuarantine,
+    /// Người dùng chuyển vào thùng rác của hệ điều hành (lấy lại trong Recycle Bin hoặc Trash).
+    Trashed,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -45,6 +47,10 @@ pub struct Session {
     pub quarantined_size: u64,
     pub quarantined_count: u64,
     pub skipped_count: u64,
+    #[serde(default)]
+    pub trashed_size: u64,
+    #[serde(default)]
+    pub trashed_count: u64,
     pub entries: Vec<JournalEntry>,
 }
 
@@ -59,6 +65,8 @@ pub struct SessionSummary {
     pub quarantined_size: u64,
     pub quarantined_count: u64,
     pub skipped_count: u64,
+    pub trashed_size: u64,
+    pub trashed_count: u64,
     /// Dung lượng còn đang cách ly (chưa khôi phục, chưa xóa hẳn).
     pub in_quarantine_size: u64,
     pub in_quarantine_count: u64,
@@ -167,6 +175,8 @@ impl Store {
                     quarantined_size: s.quarantined_size,
                     quarantined_count: s.quarantined_count,
                     skipped_count: s.skipped_count,
+                    trashed_size: s.trashed_size,
+                    trashed_count: s.trashed_count,
                     in_quarantine_size: live.iter().map(|e| e.size).sum(),
                     in_quarantine_count: live.len() as u64,
                     expires_at: if live.is_empty() { 0 } else { s.started_at + keep_days as i64 * 86_400 },

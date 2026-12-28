@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { AnalyzeProgress, api, DiskReport, DriveInfo } from "../api";
 import { SafetyBadge } from "../components/Badge";
+import Treemap from "../components/Treemap";
+import Duplicates from "../components/Duplicates";
+import TrashDialog from "../components/TrashDialog";
 import { bytes, date, num, pct } from "../format";
 
 const COLORS: Record<string, string> = {
@@ -28,6 +31,9 @@ export default function Analyzer({ drives, initialTarget }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [cat, setCat] = useState("all");
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [trashOpen, setTrashOpen] = useState(false);
+  const [trashMsg, setTrashMsg] = useState<string | null>(null);
 
   useEffect(() => {
     if (!target && drives[0]) setTarget(drives[0].mount);
@@ -47,6 +53,8 @@ export default function Analyzer({ drives, initialTarget }: Props) {
     setRunning(true);
     setError(null);
     setProgress(null);
+    setPicked(new Set());
+    setTrashMsg(null);
     try {
       setReport(await api.analyze(target));
     } catch (e) {
@@ -63,6 +71,30 @@ export default function Analyzer({ drives, initialTarget }: Props) {
   }, [report, query, cat]);
 
   const used = drive ? drive.total - drive.available : 0;
+  const canTrash = (f: { safety: { kind: string } }) => f.safety.kind !== "protected";
+  const pickedItems = report ? report.top_files.filter((f) => picked.has(f.path)) : [];
+
+  const togglePick = (path: string) => {
+    const n = new Set(picked);
+    n.has(path) ? n.delete(path) : n.add(path);
+    setPicked(n);
+  };
+
+  const doTrash = async () => {
+    setTrashOpen(false);
+    try {
+      const r = await api.trash(pickedItems.map((f) => f.path));
+      const refused = new Set(r.refused.map((x) => x.path));
+      setTrashMsg(
+        `Đã chuyển ${num(r.trashed)} tệp, ${bytes(r.trashed_size)} vào thùng rác.` +
+          (r.refused.length ? ` ${num(r.refused.length)} tệp bị từ chối: ${r.refused.slice(0, 3).map((x) => x.reason).join("; ")}` : ""),
+      );
+      setReport((rep) => (rep ? { ...rep, top_files: rep.top_files.filter((f) => !picked.has(f.path) || refused.has(f.path)) } : rep));
+      setPicked(new Set());
+    } catch (e) {
+      setTrashMsg(String(e));
+    }
+  };
 
   return (
     <div className="page">
@@ -164,11 +196,21 @@ export default function Analyzer({ drives, initialTarget }: Props) {
         )}
       </section>
 
+      {report && drive && report.tree.length > 0 && (
+        <section className="card">
+          <h2>Sơ đồ thư mục</h2>
+          <Treemap root={report.root} tree={report.tree} onReveal={(p) => api.reveal(p).catch(() => {})} />
+        </section>
+      )}
+
       {report && (
         <section className="card table-card">
           <div className="table-head">
             <h2>Tệp lớn nhất</h2>
             <div className="row-gap">
+              <button type="button" className="btn btn-sm btn-primary" disabled={picked.size === 0} onClick={() => setTrashOpen(true)}>
+                Chuyển {num(picked.size)} tệp vào thùng rác
+              </button>
               <label className="field">
                 Tìm kiếm
                 <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Tên tệp hoặc đường dẫn" />
@@ -190,8 +232,9 @@ export default function Analyzer({ drives, initialTarget }: Props) {
             <table className="t" style={{ minWidth: 900 }}>
               <thead>
                 <tr>
-                  <th scope="col" style={{ width: "18%" }}>Tên</th>
-                  <th scope="col" style={{ width: "34%" }}>Đường dẫn</th>
+                  <th scope="col" style={{ width: "4%" }} className="center">Chọn</th>
+                  <th scope="col" style={{ width: "17%" }}>Tên</th>
+                  <th scope="col" style={{ width: "31%" }}>Đường dẫn</th>
                   <th scope="col" style={{ width: "12%" }}>Thể loại</th>
                   <th scope="col" style={{ width: "10%" }} className="right">Kích thước</th>
                   <th scope="col" style={{ width: "9%" }}>Ngày sửa</th>
@@ -201,6 +244,15 @@ export default function Analyzer({ drives, initialTarget }: Props) {
               <tbody>
                 {files.map((f) => (
                   <tr key={f.path}>
+                    <td className="center">
+                      <input
+                        type="checkbox"
+                        aria-label={`Chọn ${f.name}`}
+                        checked={picked.has(f.path)}
+                        disabled={!canTrash(f)}
+                        onChange={() => togglePick(f.path)}
+                      />
+                    </td>
                     <th scope="row" className="row-head break">{f.name}</th>
                     <td className="small break">
                       <button type="button" className="link-btn small left" title="Mở thư mục chứa" onClick={() => api.reveal(f.path).catch(() => {})}>
@@ -218,9 +270,20 @@ export default function Analyzer({ drives, initialTarget }: Props) {
               </tbody>
             </table>
           </div>
-          <p className="muted small pad">Bấm vào đường dẫn để mở thư mục chứa tệp. Xóa tệp của anh từ màn hình này sẽ có ở giai đoạn 3.</p>
+          {trashMsg && <p className="pad">{trashMsg}</p>}
+          <p className="muted small pad">Bấm vào đường dẫn để mở thư mục chứa tệp. Tệp vùng cấm không chọn được.</p>
         </section>
       )}
+
+      {trashOpen && (
+        <TrashDialog
+          items={pickedItems.map((f) => ({ path: f.path, size: f.size, safety: f.safety }))}
+          onCancel={() => setTrashOpen(false)}
+          onConfirm={doTrash}
+        />
+      )}
+
+      <Duplicates target={target} />
     </div>
   );
 }
