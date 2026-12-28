@@ -19,7 +19,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        # macOS chạy kiểm thử ngay trong bước đóng gói để máy Mac kẹt hàng chờ không chặn bản Windows.
+        os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -30,7 +31,6 @@ jobs:
 
   bundle:
     name: Bộ cài ${{ matrix.label }}
-    needs: test-core
     strategy:
       fail-fast: false
       matrix:
@@ -63,6 +63,8 @@ jobs:
         with:
           targets: ${{ matrix.rust_targets }}
       - uses: Swatinem/rust-cache@v2
+      - name: Chạy kiểm thử an toàn của lõi
+        run: cargo test -p pcgx-core
       - name: Cài gói giao diện
         run: npm ci
       - name: Đóng gói bằng Tauri
