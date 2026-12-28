@@ -11,6 +11,13 @@ pub fn write(p: &Path, bytes: usize) {
 
 pub fn age_dir(p: &Path, hours: i64) {
     let t = std::time::SystemTime::now() - std::time::Duration::from_secs((hours * 3600) as u64);
+    // Windows chỉ mở được thư mục khi có cờ FILE_FLAG_BACKUP_SEMANTICS.
+    #[cfg(windows)]
+    let f = {
+        use std::os::windows::fs::OpenOptionsExt;
+        fs::OpenOptions::new().write(true).custom_flags(0x0200_0000).open(p).unwrap()
+    };
+    #[cfg(not(windows))]
     let f = fs::File::open(p).unwrap();
     f.set_times(fs::FileTimes::new().set_modified(t)).unwrap();
 }
