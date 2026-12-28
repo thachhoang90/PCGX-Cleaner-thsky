@@ -101,8 +101,8 @@ export default function Overview({ drives, scan, info, onScan, onAnalyze, onOpen
 
       {info && !info.elevated && info.os === "windows" && (
         <section className="card notice">
-          Một số mục (tệp tạm hệ thống, bộ đệm Windows Update) cần quyền quản trị mới đọc đủ. Ở bản 0.1, anh có thể bấm chuột phải vào
-          PCGX Cleaner và chọn "Run as administrator" để xem đủ số liệu.
+          Một số mục (tệp tạm hệ thống, bộ đệm Windows Update) cần quyền quản trị mới đọc đủ. Anh có thể bấm chuột phải vào PCGX Cleaner
+          và chọn "Run as administrator" để quét và dọn đủ.
         </section>
       )}
     </div>

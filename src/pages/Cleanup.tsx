@@ -1,7 +1,8 @@
-import { useMemo, useState } from "react";
-import { api, GroupResult, Level, SystemInfo } from "../api";
+import { useEffect, useMemo, useState } from "react";
+import { api, CleanProgress, CleanReport, CleanRequest, GroupResult, Level, Settings, SystemInfo } from "../api";
 import type { ScanState } from "../App";
 import { LevelBadge } from "../components/Badge";
+import CleanDialog from "../components/CleanDialog";
 import { bytes, date, num } from "../format";
 
 const GROUP_LABEL: Record<string, string> = {
@@ -15,28 +16,65 @@ const GROUP_ORDER = ["system", "browser", "app", "dev"];
 interface Props {
   scan: ScanState;
   info: SystemInfo | null;
+  settings: Settings | null;
   onScan: () => void;
 }
 
-export default function Cleanup({ scan, onScan }: Props) {
+/** Nhóm có được chọn để dọn không (theo mức và cài đặt). */
+function selectable(g: GroupResult, settings: Settings | null): boolean {
+  if (g.clean_disabled || g.size === 0) return false;
+  if (g.base_level === "danger") return !!settings?.expert_mode;
+  return true;
+}
+
+export default function Cleanup({ scan, onScan, info, settings }: Props) {
   const r = scan.report;
   const [filter, setFilter] = useState<Level | "all">("all");
-  const [unchecked, setUnchecked] = useState<Set<string>>(new Set());
-  const [checkedReview, setCheckedReview] = useState<Set<string>>(new Set());
+  const [choice, setChoice] = useState<Map<string, boolean>>(new Map());
   const [open, setOpen] = useState<string | null>(null);
+  const [dialog, setDialog] = useState(false);
+  const [cleaning, setCleaning] = useState(false);
+  const [cleanProgress, setCleanProgress] = useState<CleanProgress | null>(null);
+  const [result, setResult] = useState<CleanReport | null>(null);
+  const [cleanError, setCleanError] = useState<string | null>(null);
 
-  const isChecked = (g: GroupResult) =>
-    g.level === "safe" ? !unchecked.has(g.rule_id) : g.level === "review" ? checkedReview.has(g.rule_id) : false;
+  useEffect(() => {
+    setChoice(new Map());
+  }, [r]);
+
+  useEffect(() => {
+    const un = api.onCleanProgress(setCleanProgress);
+    return () => {
+      un.then((f) => f());
+    };
+  }, []);
+
+  const isChecked = (g: GroupResult) => {
+    if (!selectable(g, settings)) return false;
+    const c = choice.get(g.rule_id);
+    return c ?? g.level === "safe";
+  };
 
   const toggle = (g: GroupResult) => {
-    if (g.level === "safe") {
-      const n = new Set(unchecked);
-      n.has(g.rule_id) ? n.delete(g.rule_id) : n.add(g.rule_id);
-      setUnchecked(n);
-    } else if (g.level === "review") {
-      const n = new Set(checkedReview);
-      n.has(g.rule_id) ? n.delete(g.rule_id) : n.add(g.rule_id);
-      setCheckedReview(n);
+    const n = new Map(choice);
+    n.set(g.rule_id, !isChecked(g));
+    setChoice(n);
+  };
+
+  const runClean = async (req: CleanRequest) => {
+    setDialog(false);
+    setCleaning(true);
+    setCleanError(null);
+    setResult(null);
+    try {
+      const rep = await api.clean(req);
+      setResult(rep);
+      if (!rep.dry_run) onScan();
+    } catch (e) {
+      setCleanError(String(e));
+    } finally {
+      setCleaning(false);
+      setCleanProgress(null);
     }
   };
 
@@ -49,7 +87,10 @@ export default function Cleanup({ scan, onScan }: Props) {
       <header className="page-head">
         <div>
           <h1>Kết quả dọn rác</h1>
-          <p className="muted">Nhóm theo nguồn, mỗi mục có mức an toàn. Bản 0.1 chỉ quét để anh kiểm tra số liệu, chưa xóa.</p>
+          <p className="muted">
+            Nhóm theo nguồn, mỗi mục có mức an toàn. Cache An toàn {settings?.safe_action === "quarantine" ? "được cách ly" : "được xóa hẳn"}, mục còn lại
+            được cách ly {settings?.quarantine_days ?? 7} ngày.{settings?.dry_run ? " Đang bật Chạy thử: không xóa gì." : ""}
+          </p>
         </div>
         <div className="row-gap">
           {r && (
@@ -57,16 +98,16 @@ export default function Cleanup({ scan, onScan }: Props) {
               Đã chọn <strong>{bytes(selected)}</strong> trong {bytes(total)}
             </span>
           )}
-          <button type="button" className="btn" onClick={onScan} disabled={scan.running}>
+          <button type="button" className="btn" onClick={onScan} disabled={scan.running || cleaning}>
             {scan.running ? "Đang quét..." : r ? "Quét lại" : "Quét nhanh"}
           </button>
           <button
             type="button"
             className="btn btn-primary"
-            disabled
-            title="Chức năng dọn sẽ có ở giai đoạn 2, sau khi anh kiểm tra số liệu quét trên máy thật."
+            disabled={!r || selected === 0 || scan.running || cleaning || !settings}
+            onClick={() => setDialog(true)}
           >
-            Dọn {bytes(selected)}
+            {cleaning ? "Đang dọn..." : settings?.dry_run ? `Chạy thử ${bytes(selected)}` : `Dọn ${bytes(selected)}`}
           </button>
         </div>
       </header>
@@ -87,6 +128,18 @@ export default function Cleanup({ scan, onScan }: Props) {
           </button>
         </section>
       )}
+      {cleaning && (
+        <section className="card">
+          <div className="progress-label">
+            Đang dọn {cleanProgress ? `${cleanProgress.index + 1}/${cleanProgress.total}: ${cleanProgress.rule_name}` : "..."}
+          </div>
+          <div className="meter">
+            <div className="meter-fill" style={{ width: cleanProgress ? `${((cleanProgress.index + 1) / cleanProgress.total) * 100}%` : "3%" }} />
+          </div>
+        </section>
+      )}
+      {result && <CleanResult rep={result} />}
+      {cleanError && <section className="card error">{cleanError}</section>}
       {scan.error && <section className="card error">{scan.error}</section>}
       {!r && !scan.running && <section className="card muted">Chưa có kết quả. Bấm Quét nhanh để bắt đầu.</section>}
 
@@ -134,6 +187,7 @@ export default function Cleanup({ scan, onScan }: Props) {
                           key={g.rule_id}
                           g={g}
                           checked={isChecked(g)}
+                          canSelect={selectable(g, settings)}
                           onToggle={() => toggle(g)}
                           open={open === g.rule_id}
                           onOpen={() => setOpen(open === g.rule_id ? null : g.rule_id)}
@@ -145,6 +199,15 @@ export default function Cleanup({ scan, onScan }: Props) {
               </section>
             );
           })}
+          {dialog && settings && (
+            <CleanDialog
+              groups={r.groups.filter(isChecked)}
+              settings={settings}
+              info={info}
+              onCancel={() => setDialog(false)}
+              onConfirm={runClean}
+            />
+          )}
           <p className="muted small">
             Lượt quét mất {Math.round(r.duration_ms / 100) / 10} giây, bộ luật bản {r.rules_version}. Các thư mục không tìm thấy trên máy không được liệt kê.
           </p>
@@ -154,12 +217,57 @@ export default function Cleanup({ scan, onScan }: Props) {
   );
 }
 
-function GroupRow({ g, checked, onToggle, open, onOpen }: { g: GroupResult; checked: boolean; onToggle: () => void; open: boolean; onOpen: () => void }) {
+function CleanResult({ rep }: { rep: CleanReport }) {
+  const skipped = rep.groups.filter((g) => g.skipped_reason);
+  return (
+    <section className="card result">
+      <h2>
+        {rep.dry_run
+          ? `Chạy thử xong: sẽ dọn được ${bytes(rep.deleted_size + rep.quarantined_size)}`
+          : `Đã dọn ${bytes(rep.deleted_size + rep.quarantined_size)}`}
+      </h2>
+      <ul className="plain">
+        <li>
+          {rep.dry_run ? "Sẽ xóa hẳn" : "Đã xóa hẳn"}: {num(rep.deleted_count)} tệp, {bytes(rep.deleted_size)}
+        </li>
+        <li>
+          {rep.dry_run ? "Sẽ cách ly" : "Đã cách ly"}: {num(rep.quarantined_count)} tệp, {bytes(rep.quarantined_size)}
+          {!rep.dry_run && rep.quarantined_count > 0 && " (khôi phục được trong Lịch sử và hoàn tác)"}
+        </li>
+        {rep.locked > 0 && <li>Bỏ qua {num(rep.locked)} tệp đang được phần mềm khác mở hoặc thiếu quyền.</li>}
+        {rep.failed > 0 && <li>Bỏ qua {num(rep.failed)} tệp đã thay đổi trong lúc dọn hoặc không xử lý được.</li>}
+        {skipped.map((g) => (
+          <li key={g.rule_id}>
+            {g.name}: {g.skipped_reason}
+          </li>
+        ))}
+        {rep.cancelled && <li>Anh đã bấm dừng giữa chừng.</li>}
+        {rep.journal_error && <li className="error">{rep.journal_error}</li>}
+      </ul>
+    </section>
+  );
+}
+
+function GroupRow({
+  g,
+  checked,
+  canSelect,
+  onToggle,
+  open,
+  onOpen,
+}: {
+  g: GroupResult;
+  checked: boolean;
+  canSelect: boolean;
+  onToggle: () => void;
+  open: boolean;
+  onOpen: () => void;
+}) {
   return (
     <>
       <tr>
         <td className="center">
-          <input type="checkbox" aria-label={`Chọn ${g.name}`} checked={checked} disabled={g.level === "danger"} onChange={onToggle} />
+          <input type="checkbox" aria-label={`Chọn ${g.name}`} checked={checked} disabled={!canSelect} onChange={onToggle} />
         </td>
         <th scope="row" className="row-head">
           <button type="button" className="link-btn strong" aria-expanded={open} onClick={onOpen}>
@@ -168,6 +276,8 @@ function GroupRow({ g, checked, onToggle, open, onOpen }: { g: GroupResult; chec
           {g.needs_admin && <span className="tag">Admin</span>}
           {g.uncertain && <span className="tag tag-warn">Cần kiểm chứng</span>}
           {g.owner_running.length > 0 && <div className="sub warn-text">{g.owner_running.join(", ")} đang chạy</div>}
+          {g.clean_disabled && <div className="sub">Chưa dọn được ở bản này</div>}
+          {g.base_level === "danger" && !canSelect && !g.clean_disabled && <div className="sub">Bật chế độ chuyên gia trong Cài đặt để chọn</div>}
         </th>
         <td className="muted">{g.description}</td>
         <td>

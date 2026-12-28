@@ -41,6 +41,9 @@ pub struct Rule {
     /// Đường dẫn hoặc mức an toàn chưa kiểm chứng trên máy thật.
     #[serde(default)]
     pub uncertain: bool,
+    /// Có giá trị = chỉ quét, chưa cho dọn (kèm lý do hiển thị cho người dùng).
+    #[serde(default)]
+    pub clean_disabled: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

@@ -45,6 +45,8 @@ pub enum ProtectReason {
     SystemFolder,
     /// Nằm trong thư mục dữ liệu người dùng.
     UserData,
+    /// Nằm trong thư mục người dùng tự chọn giữ trong Cài đặt.
+    UserKeep,
 }
 
 impl ProtectReason {
@@ -53,6 +55,7 @@ impl ProtectReason {
             ProtectReason::SensitiveName => "Tệp hệ thống hoặc nhạy cảm",
             ProtectReason::SystemFolder => "Thư mục hệ thống",
             ProtectReason::UserData => "Dữ liệu người dùng",
+            ProtectReason::UserKeep => "Thư mục anh chọn giữ",
         }
     }
 }
@@ -62,6 +65,7 @@ pub struct Protector {
     roots: Vec<String>,
     allow: Vec<String>,
     user_data: Vec<String>,
+    keep: Vec<String>,
     names: Vec<glob::Pattern>,
     extensions: HashSet<String>,
     document_extensions: HashSet<String>,
@@ -107,6 +111,7 @@ impl Protector {
             roots: expand(&spec.roots),
             allow: expand(&spec.allow),
             user_data: expand(&spec.user_data),
+            keep: vec![],
             names: spec
                 .names
                 .iter()
@@ -115,6 +120,12 @@ impl Protector {
             extensions: spec.extensions.iter().map(|e| e.to_lowercase()).collect(),
             document_extensions: spec.document_extensions.iter().map(|e| e.to_lowercase()).collect(),
         }
+    }
+
+    /// Thêm các thư mục người dùng muốn giữ (đường dẫn thật, không có biến).
+    pub fn with_keep(mut self, dirs: &[String]) -> Self {
+        self.keep = dirs.iter().filter(|d| !d.trim().is_empty()).map(|d| norm(d.trim())).collect();
+        self
     }
 
     fn name_reason(&self, path: &Path) -> Option<ProtectReason> {
@@ -136,6 +147,9 @@ impl Protector {
             return Some(r);
         }
         let p = norm(&path.to_string_lossy());
+        if self.keep.iter().any(|k| under(&p, k)) {
+            return Some(ProtectReason::UserKeep);
+        }
         if self.allow.iter().any(|a| under(&p, a)) {
             return None;
         }

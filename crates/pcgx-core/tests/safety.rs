@@ -3,113 +3,12 @@
 //! liên kết, và không thay đổi bất cứ tệp nào.
 
 use pcgx_core::analyze::{analyze_disk, AnalyzeOptions, FileSafety};
-use pcgx_core::protect::{ProtectSpec, Protector};
 use pcgx_core::scan::{quick_scan, ScanOptions};
-use pcgx_core::{Env, RuleSet, SafetyLevel};
-use std::fs;
-use std::path::Path;
+use pcgx_core::SafetyLevel;
 use std::sync::atomic::AtomicBool;
 
-fn write(p: &Path, bytes: usize) {
-    fs::create_dir_all(p.parent().unwrap()).unwrap();
-    fs::write(p, vec![b'x'; bytes]).unwrap();
-}
-
-fn age(p: &Path, hours: i64) {
-    let t = filetime::FileTime::from_unix_time(chrono_now() - hours * 3600, 0);
-    filetime::set_file_mtime(p, t).unwrap();
-}
-
-fn chrono_now() -> i64 {
-    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs() as i64
-}
-
-struct Fixture {
-    _dir: tempfile::TempDir,
-    root: std::path::PathBuf,
-    env: Env,
-    prot: Protector,
-    rules: RuleSet,
-}
-
-fn fixture() -> Fixture {
-    let dir = tempfile::tempdir().unwrap();
-    let root = dir.path().to_path_buf();
-    let local = root.join("Local");
-    let home = root.join("home");
-
-    // Rác thật.
-    write(&local.join("Temp/old1.tmp"), 1000);
-    write(&local.join("Temp/old2.tmp"), 2000);
-    write(&local.join("Temp/new.tmp"), 4000); // mới, không tính
-    write(&local.join("Temp/hopdong.docx"), 8000); // tài liệu, tách riêng
-    write(&local.join("Temp/vm/rootfs.vhdx"), 16000); // vùng cấm theo phần mở rộng
-    write(&local.join("Browser/User Data/Default/Cache/data_1"), 300);
-    write(&local.join("Browser/User Data/Profile 1/Cache/data_2"), 700);
-    write(&local.join("Browser/User Data/Default/Login Data"), 50); // không nằm trong Cache, không khớp luật
-    // Thư mục quan trọng mà một symlink trong cache trỏ tới.
-    write(&home.join("Documents/luanvan.docx"), 100_000);
-    write(&home.join("Documents/video.mp4"), 200_000);
-
-    for f in ["Temp/old1.tmp", "Temp/old2.tmp", "Temp/hopdong.docx", "Temp/vm/rootfs.vhdx"] {
-        age(&local.join(f), 48);
-    }
-    age(&local.join("Temp/new.tmp"), 1);
-
-    #[cfg(unix)]
-    std::os::unix::fs::symlink(home.join("Documents"), local.join("Temp/link-to-docs")).unwrap();
-
-    let env = Env::from_map([
-        ("LOCALAPPDATA", local.to_string_lossy().to_string()),
-        ("TEMP", local.join("Temp").to_string_lossy().to_string()),
-        ("HOME", home.to_string_lossy().to_string()),
-    ]);
-    let spec = ProtectSpec {
-        roots: vec!["%LOCALAPPDATA%/System".into()],
-        allow: vec![],
-        user_data: vec!["~/Documents".into()],
-        names: vec!["login data*".into(), "pagefile.sys".into()],
-        extensions: vec!["vhdx".into()],
-        document_extensions: vec!["docx".into(), "pdf".into()],
-    };
-    write(&local.join("System/core.bin"), 5000);
-    let prot = Protector::from_spec(&spec, &env);
-    let rules = RuleSet::from_json(
-        r#"{"version":"test","os":"test","rules":[
-        {"id":"temp","name":"Temp","group":"system","paths":["%TEMP%","%LOCALAPPDATA%/Temp"],"level":"safe","min_age_hours":24,"description":"t"},
-        {"id":"browser","name":"Browser","group":"browser","paths":["%LOCALAPPDATA%/Browser/User Data/*/Cache"],"level":"safe","owner_processes":["browser.exe"],"description":"b"},
-        {"id":"evil","name":"Evil","group":"system","paths":["%LOCALAPPDATA%/System"],"level":"safe","description":"luật cố tình trỏ vào vùng cấm"},
-        {"id":"missing","name":"Missing","group":"system","paths":["%APPDATA%/nothing"],"level":"safe","description":"biến không tồn tại"}
-        ]}"#,
-    )
-    .unwrap();
-    Fixture { _dir: dir, root, env, prot, rules }
-}
-
-fn snapshot(root: &Path) -> Vec<(String, u64, std::time::SystemTime)> {
-    let mut v: Vec<_> = walk(root)
-        .into_iter()
-        .map(|p| {
-            let m = fs::symlink_metadata(&p).unwrap();
-            (p.to_string_lossy().to_string(), m.len(), m.modified().unwrap())
-        })
-        .collect();
-    v.sort();
-    v
-}
-
-fn walk(p: &Path) -> Vec<std::path::PathBuf> {
-    let mut out = vec![];
-    for e in fs::read_dir(p).unwrap() {
-        let e = e.unwrap();
-        let ft = e.file_type().unwrap();
-        out.push(e.path());
-        if ft.is_dir() && !ft.is_symlink() {
-            out.extend(walk(&e.path()));
-        }
-    }
-    out
-}
+mod common;
+use common::*;
 
 #[test]
 fn scan_counts_only_real_junk_and_changes_nothing() {

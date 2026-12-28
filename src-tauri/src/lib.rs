@@ -1,7 +1,9 @@
 //! Lớp ứng dụng Tauri: nối lõi pcgx-core với giao diện.
-//! Giai đoạn 1: chỉ có các lệnh đọc (quét, phân tích, mở thư mục chứa).
+//! Giai đoạn 2: thêm dọn rác, cách ly, lịch sử, khôi phục và cài đặt.
 
 use pcgx_core::analyze::{analyze_disk, AnalyzeOptions, DiskReport};
+use pcgx_core::clean::{clean, CleanOptions, CleanReport, CleanRequest};
+use pcgx_core::history::{QuarantineItem, RestoreReport, SessionSummary, Store};
 use pcgx_core::rules::{builtin_rules_current, RuleSet};
 use pcgx_core::scan::{quick_scan, ScanOptions, ScanReport};
 use pcgx_core::{Env, Protector};
@@ -10,9 +12,11 @@ use std::collections::HashSet;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
-use tauri::{AppHandle, Emitter, State};
+use tauri::{AppHandle, Emitter, Manager, State};
 
 mod elevation;
+mod settings;
+use settings::Settings;
 
 #[derive(Default)]
 struct AppState {
@@ -123,12 +127,13 @@ fn begin(state: &AppState) -> Result<(), String> {
 
 #[tauri::command]
 async fn run_quick_scan(app: AppHandle, state: State<'_, AppState>) -> Result<ScanReport, String> {
+    let settings = Settings::load(&app);
     begin(&state)?;
     let cancel = state.cancel.clone();
     let busy = state.busy.clone();
     let res = tauri::async_runtime::spawn_blocking(move || {
         let env = Env::from_system();
-        let prot = Protector::builtin(&env);
+        let prot = Protector::builtin(&env).with_keep(&settings.keep_dirs);
         let rules = builtin_rules_current();
         let opts = ScanOptions {
             running_processes: running_processes(),
@@ -150,12 +155,13 @@ async fn run_analyze(app: AppHandle, state: State<'_, AppState>, path: String) -
     if !root.is_dir() {
         return Err(format!("Không mở được {path}"));
     }
+    let settings = Settings::load(&app);
     begin(&state)?;
     let cancel = state.cancel.clone();
     let busy = state.busy.clone();
     let res = tauri::async_runtime::spawn_blocking(move || {
         let env = Env::from_system();
-        let prot = Protector::builtin(&env);
+        let prot = Protector::builtin(&env).with_keep(&settings.keep_dirs);
         let rules = builtin_rules_current();
         analyze_disk(&root, &rules, &env, &prot, &AnalyzeOptions::default(), &cancel, |p| {
             let _ = app.emit("analyze-progress", &p);
@@ -164,6 +170,80 @@ async fn run_analyze(app: AppHandle, state: State<'_, AppState>, path: String) -
     .await;
     busy.store(false, Ordering::SeqCst);
     res.map_err(|e| format!("Phân tích bị lỗi: {e}"))
+}
+
+#[tauri::command]
+async fn run_clean(app: AppHandle, state: State<'_, AppState>, request: CleanRequest) -> Result<CleanReport, String> {
+    let settings = Settings::load(&app);
+    let store = store(&app)?;
+    begin(&state)?;
+    let cancel = state.cancel.clone();
+    let busy = state.busy.clone();
+    let res = tauri::async_runtime::spawn_blocking(move || {
+        let env = Env::from_system();
+        let prot = Protector::builtin(&env).with_keep(&settings.keep_dirs);
+        let rules = builtin_rules_current();
+        // Các lựa chọn an toàn lấy từ Cài đặt đã lưu, không lấy từ giao diện.
+        let req = CleanRequest {
+            dry_run: settings.dry_run,
+            safe_action: settings.safe_action,
+            expert_mode: settings.expert_mode,
+            danger_ack: if settings.expert_mode { request.danger_ack } else { vec![] },
+            ..request
+        };
+        let opts = CleanOptions { running_processes: running_processes(), now: 0, session_id: String::new() };
+        clean(&rules, &env, &prot, &req, &opts, &store, &cancel, |p| {
+            let _ = app.emit("clean-progress", &p);
+        })
+    })
+    .await;
+    busy.store(false, Ordering::SeqCst);
+    res.map_err(|e| format!("Lượt dọn bị lỗi: {e}"))
+}
+
+fn store(app: &AppHandle) -> Result<Store, String> {
+    app.path()
+        .app_local_data_dir()
+        .map(Store::new)
+        .map_err(|e| format!("Không tìm thấy thư mục dữ liệu của ứng dụng: {e}"))
+}
+
+#[tauri::command]
+fn get_settings(app: AppHandle) -> Settings {
+    Settings::load(&app)
+}
+
+#[tauri::command]
+fn save_settings(app: AppHandle, settings: Settings) -> Result<Settings, String> {
+    settings.save(&app)
+}
+
+#[tauri::command]
+fn list_history(app: AppHandle) -> Result<Vec<SessionSummary>, String> {
+    let s = Settings::load(&app);
+    Ok(store(&app)?.summaries(s.quarantine_days))
+}
+
+#[tauri::command]
+fn list_quarantine(app: AppHandle) -> Result<Vec<QuarantineItem>, String> {
+    let s = Settings::load(&app);
+    Ok(store(&app)?.quarantine_items(s.quarantine_days))
+}
+
+#[tauri::command]
+fn restore_items(app: AppHandle, state: State<'_, AppState>, session_id: String, indexes: Vec<usize>) -> Result<RestoreReport, String> {
+    begin(&state)?;
+    let r = store(&app).and_then(|st| st.restore(&session_id, &indexes).map_err(|e| e.to_string()));
+    state.busy.store(false, Ordering::SeqCst);
+    r
+}
+
+#[tauri::command]
+fn purge_items(app: AppHandle, state: State<'_, AppState>, session_id: String, indexes: Vec<usize>) -> Result<u64, String> {
+    begin(&state)?;
+    let r = store(&app).and_then(|st| st.purge(&session_id, &indexes).map_err(|e| e.to_string()));
+    state.busy.store(false, Ordering::SeqCst);
+    r
 }
 
 #[tauri::command]
@@ -185,7 +265,19 @@ fn reveal_path(path: String) -> Result<(), String> {
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_dialog::init())
         .manage(AppState::default())
+        .setup(|app| {
+            // Tự xóa hẳn phần cách ly đã quá số ngày giữ.
+            let handle = app.handle().clone();
+            std::thread::spawn(move || {
+                let s = Settings::load(&handle);
+                if let Ok(st) = store(&handle) {
+                    st.purge_expired(s.quarantine_days, pcgx_core::fsmeta::now_secs());
+                }
+            });
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
             system_info,
             get_rules,
@@ -193,7 +285,14 @@ pub fn run() {
             run_quick_scan,
             run_analyze,
             cancel_job,
-            reveal_path
+            reveal_path,
+            run_clean,
+            get_settings,
+            save_settings,
+            list_history,
+            list_quarantine,
+            restore_items,
+            purge_items
         ])
         .run(tauri::generate_context!())
         .expect("không khởi động được PCGX Cleaner");

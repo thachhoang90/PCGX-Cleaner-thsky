@@ -33,3 +33,9 @@ export function date(secs: number): string {
 export function seconds(ms: number): string {
   return `${nf1.format(ms / 1000)} giây`;
 }
+
+export function dateTime(secs: number): string {
+  if (!secs) return "";
+  const d = new Date(secs * 1000);
+  return d.toLocaleString("vi-VN", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit", year: "numeric" });
+}

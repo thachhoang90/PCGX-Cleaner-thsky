@@ -1,31 +1,129 @@
 import { useEffect, useState } from "react";
-import { api, RuleSet, SystemInfo } from "../api";
+import { open } from "@tauri-apps/plugin-dialog";
+import { api, RuleSet, Settings as SettingsT, SystemInfo } from "../api";
 import { LevelBadge } from "../components/Badge";
 
 const GROUP_LABEL: Record<string, string> = { system: "Hệ thống", browser: "Trình duyệt", app: "Phần mềm", dev: "Lập trình" };
 
-export default function Settings({ info }: { info: SystemInfo | null }) {
+interface Props {
+  info: SystemInfo | null;
+  settings: SettingsT | null;
+  onSaved: (s: SettingsT) => void;
+}
+
+export default function Settings({ info, settings, onSaved }: Props) {
   const [rules, setRules] = useState<RuleSet | null>(null);
+  const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     api.rules().then(setRules).catch(() => {});
   }, []);
+
+  const save = async (patch: Partial<SettingsT>) => {
+    if (!settings) return;
+    try {
+      onSaved(await api.saveSettings({ ...settings, ...patch }));
+      setError(null);
+    } catch (e) {
+      setError(String(e));
+    }
+  };
+
+  const addFolder = async () => {
+    const picked = await open({ directory: true, multiple: false, title: "Chọn thư mục muốn giữ" });
+    if (typeof picked === "string" && settings && !settings.keep_dirs.includes(picked)) {
+      save({ keep_dirs: [...settings.keep_dirs, picked] });
+    }
+  };
+
   return (
     <div className="page">
       <header className="page-head">
         <div>
           <h1>Cài đặt</h1>
-          <p className="muted">Bản 0.1 dùng cài đặt mặc định. Các lựa chọn cách xóa, số ngày cách ly, thư mục loại trừ sẽ có ở giai đoạn 2.</p>
+          <p className="muted">Thay đổi được lưu ngay.</p>
         </div>
       </header>
-      <section className="card">
-        <h2>Thông tin</h2>
-        <ul className="plain">
-          <li>Phiên bản ứng dụng: {info?.app_version}</li>
-          <li>Hệ điều hành: {info?.os === "windows" ? "Windows" : info?.os === "macos" ? "macOS" : info?.os}</li>
-          <li>Quyền đang chạy: {info?.elevated ? "quản trị" : "người dùng thường"}</li>
-          <li>Cách xóa cache An toàn (đã chốt): xóa hẳn ngay. Mục Cần xem và Nguy hiểm: cách ly 7 ngày.</li>
-        </ul>
-      </section>
+      {error && <section className="card error">{error}</section>}
+      {settings && (
+        <div className="settings-grid">
+          <section className="card">
+            <h2>Cách xóa</h2>
+            <label className="option">
+              <input type="radio" name="safe" checked={settings.safe_action === "delete"} onChange={() => save({ safe_action: "delete" })} />
+              <span>
+                <strong>Cache An toàn: xóa hẳn ngay</strong>
+                <span className="muted">Giải phóng dung lượng liền. Đây là lựa chọn anh đã chốt.</span>
+              </span>
+            </label>
+            <label className="option">
+              <input type="radio" name="safe" checked={settings.safe_action === "quarantine"} onChange={() => save({ safe_action: "quarantine" })} />
+              <span>
+                <strong>Cache An toàn: cách ly trước</strong>
+                <span className="muted">Hoàn tác được, dung lượng chỉ được trả sau số ngày giữ.</span>
+              </span>
+            </label>
+            <label className="field between">
+              Số ngày giữ cách ly
+              <select value={settings.quarantine_days} onChange={(e) => save({ quarantine_days: Number(e.target.value) })}>
+                {[3, 7, 14, 30].map((d) => (
+                  <option key={d} value={d}>
+                    {d} ngày
+                  </option>
+                ))}
+              </select>
+            </label>
+            <p className="muted small">Mục Cần xem và Nguy hiểm luôn được cách ly.</p>
+          </section>
+
+          <section className="card">
+            <h2>Bảo vệ</h2>
+            <label className="option">
+              <input type="checkbox" role="switch" checked={settings.dry_run} onChange={(e) => save({ dry_run: e.target.checked })} />
+              <span>
+                <strong>Chạy thử</strong>
+                <span className="muted">Chỉ báo cáo sẽ xóa gì, không xóa thật. Kết quả vẫn ghi vào Lịch sử.</span>
+              </span>
+            </label>
+            <label className="option">
+              <input type="checkbox" role="switch" checked={settings.expert_mode} onChange={(e) => save({ expert_mode: e.target.checked })} />
+              <span>
+                <strong>Chế độ chuyên gia</strong>
+                <span className="muted">Cho chọn nhóm Nguy hiểm, kèm hộp thoại cảnh báo. Vùng cấm vẫn luôn bị chặn.</span>
+              </span>
+            </label>
+          </section>
+
+          <section className="card">
+            <h2>Thư mục muốn giữ</h2>
+            <p className="muted small">App không quét và không xóa gì trong các thư mục này.</p>
+            {settings.keep_dirs.length === 0 && <p className="muted small">Chưa có thư mục nào.</p>}
+            {settings.keep_dirs.map((d) => (
+              <div className="keep-row" key={d}>
+                <code>{d}</code>
+                <button type="button" className="btn btn-sm" onClick={() => save({ keep_dirs: settings.keep_dirs.filter((x) => x !== d) })}>
+                  Bỏ
+                </button>
+              </div>
+            ))}
+            <div>
+              <button type="button" className="btn btn-sm" onClick={addFolder}>
+                Thêm thư mục
+              </button>
+            </div>
+          </section>
+
+          <section className="card">
+            <h2>Thông tin</h2>
+            <ul className="plain">
+              <li>Phiên bản: {info?.app_version}</li>
+              <li>Hệ điều hành: {info?.os === "windows" ? "Windows" : info?.os === "macos" ? "macOS" : info?.os}</li>
+              <li>Quyền đang chạy: {info?.elevated ? "quản trị" : "người dùng thường"}</li>
+              <li>Bộ luật: {info ? `${info.rules_count} luật, bản ${info.rules_version}` : ""}</li>
+            </ul>
+          </section>
+        </div>
+      )}
+
       {rules && (
         <section className="card table-card">
           <div className="table-head">

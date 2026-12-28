@@ -2,7 +2,7 @@
 //! chấm mức an toàn. Chỉ đọc siêu dữ liệu, không xóa gì.
 
 use crate::env::Env;
-use crate::fsmeta::{modified_secs, now_secs, skip_kind, SkipKind};
+use crate::fsmeta::{modified_secs, now_secs, skip_kind};
 use crate::model::{FileEntry, SafetyLevel};
 use crate::protect::Protector;
 use crate::rules::{Rule, RuleSet};
@@ -49,6 +49,8 @@ pub struct GroupResult {
     pub level: SafetyLevel,
     pub needs_admin: bool,
     pub uncertain: bool,
+    /// Lý do chưa cho dọn nhóm này (ví dụ cần công cụ của Windows, làm ở giai đoạn sau).
+    pub clean_disabled: Option<String>,
     /// Dung lượng và số tệp có thể dọn theo luật này.
     pub size: u64,
     pub file_count: u64,
@@ -109,12 +111,6 @@ impl Matcher {
     }
 }
 
-struct Acc<'a> {
-    r: GroupResult,
-    seen: &'a mut HashSet<PathBuf>,
-    top: Vec<FileEntry>,
-}
-
 fn push_top(top: &mut Vec<FileEntry>, e: FileEntry) {
     if top.len() < TOP_FILES {
         top.push(e);
@@ -126,124 +122,40 @@ fn push_top(top: &mut Vec<FileEntry>, e: FileEntry) {
     }
 }
 
-fn consider_file(acc: &mut Acc, path: &Path, meta: &std::fs::Metadata, rule: &Rule, m: &Matcher, prot: &Protector, cutoff: i64) {
-    if !m.accepts(path) {
-        return;
-    }
-    // Cùng một tệp có thể khớp hai mẫu (ví dụ %TEMP% và %LOCALAPPDATA%\Temp): chỉ tính một lần.
-    if !acc.seen.insert(path.to_path_buf()) {
-        return;
-    }
-    let size = meta.len();
-    if prot.check(path).is_some() {
-        acc.r.skipped_protected.count += 1;
-        acc.r.skipped_protected.size += size;
-        return;
-    }
-    if rule.level != SafetyLevel::Danger && prot.is_document(path) {
-        acc.r.skipped_documents.count += 1;
-        acc.r.skipped_documents.size += size;
-        return;
-    }
-    let modified = modified_secs(meta);
-    if rule.min_age_hours > 0 && modified > cutoff {
-        acc.r.skipped_recent.count += 1;
-        acc.r.skipped_recent.size += size;
-        return;
-    }
-    acc.r.size += size;
-    acc.r.file_count += 1;
-    push_top(&mut acc.top, FileEntry { path: path.to_string_lossy().into_owned(), size, modified });
+/// Bộ đếm chung khi duyệt một luật (dùng cho cả quét và dọn).
+#[derive(Debug, Default, Clone)]
+pub struct WalkStats {
+    pub paths: Vec<String>,
+    pub skipped_recent: Skipped,
+    pub skipped_documents: Skipped,
+    pub skipped_protected: Skipped,
+    pub skipped_links: u64,
+    pub access_errors: u64,
+    pub notes: Vec<String>,
 }
 
-fn walk_dir(acc: &mut Acc, root: &Path, rule: &Rule, m: &Matcher, prot: &Protector, cutoff: i64, cancel: &AtomicBool) {
-    let max_depth = if rule.recursive { usize::MAX } else { 1 };
-    let walker = jwalk::WalkDir::new(root)
-        .follow_links(false)
-        .skip_hidden(false)
-        .max_depth(max_depth)
-        .process_read_dir(|_, _, _, children| {
-            // Không đi vào junction, symlink, điểm gắn.
-            for c in children.iter_mut().flatten() {
-                if c.file_type.is_dir() || c.file_type.is_symlink() {
-                    if let Ok(md) = std::fs::symlink_metadata(c.path()) {
-                        if skip_kind(&md).is_some() {
-                            c.read_children_path = None;
-                        }
-                    }
-                }
-            }
-        });
-    for entry in walker {
-        if cancel.load(Ordering::Relaxed) {
-            return;
-        }
-        let entry = match entry {
-            Ok(e) => e,
-            Err(_) => {
-                acc.r.access_errors += 1;
-                continue;
-            }
-        };
-        let path = entry.path();
-        let meta = match std::fs::symlink_metadata(&path) {
-            Ok(m) => m,
-            Err(_) => {
-                acc.r.access_errors += 1;
-                continue;
-            }
-        };
-        match skip_kind(&meta) {
-            Some(SkipKind::Link) | Some(SkipKind::CloudOnly) => {
-                if entry.depth > 0 {
-                    acc.r.skipped_links += 1;
-                }
-                continue;
-            }
-            None => {}
-        }
-        if meta.is_file() {
-            consider_file(acc, &path, &meta, rule, m, prot, cutoff);
-        }
-    }
+/// Một tệp ứng viên đã qua mọi bộ lọc của luật.
+pub struct Candidate<'a> {
+    pub path: &'a Path,
+    pub meta: &'a std::fs::Metadata,
+    pub root: &'a Path,
 }
 
-fn scan_rule(rule: &Rule, env: &Env, prot: &Protector, opts: &ScanOptions, seen: &mut HashSet<PathBuf>, cancel: &AtomicBool) -> GroupResult {
-    let now = if opts.now > 0 { opts.now } else { now_secs() };
+/// Duyệt mọi tệp khớp luật, đã lọc vùng cấm, tài liệu, tệp mới, liên kết.
+/// `on_dir` nhận các thư mục con thật (không phải liên kết) để dọn thư mục rỗng.
+pub fn walk_rule(
+    rule: &Rule,
+    env: &Env,
+    prot: &Protector,
+    now: i64,
+    seen: &mut HashSet<PathBuf>,
+    cancel: &AtomicBool,
+    stats: &mut WalkStats,
+    on_file: &mut dyn FnMut(Candidate),
+    on_dir: &mut dyn FnMut(&Path, &std::fs::Metadata, &Path),
+) {
     let cutoff = now - (rule.min_age_hours as i64) * 3600;
     let m = Matcher::new(rule);
-    let owner_running: Vec<String> = rule
-        .owner_processes
-        .iter()
-        .filter(|p| opts.running_processes.contains(&p.to_lowercase()))
-        .cloned()
-        .collect();
-    let mut acc = Acc {
-        r: GroupResult {
-            rule_id: rule.id.clone(),
-            name: rule.name.clone(),
-            group: rule.group.clone(),
-            description: rule.description.clone(),
-            base_level: rule.level,
-            level: rule.level,
-            needs_admin: rule.needs_admin,
-            uncertain: rule.uncertain,
-            size: 0,
-            file_count: 0,
-            paths: vec![],
-            top_files: vec![],
-            owner_running: owner_running.clone(),
-            skipped_recent: Skipped::default(),
-            skipped_documents: Skipped::default(),
-            skipped_protected: Skipped::default(),
-            skipped_links: 0,
-            access_errors: 0,
-            notes: vec![],
-        },
-        seen,
-        top: vec![],
-    };
-
     let mut roots: BTreeSet<PathBuf> = BTreeSet::new();
     for pattern in &rule.paths {
         for p in env.resolve(pattern) {
@@ -251,52 +163,205 @@ fn scan_rule(rule: &Rule, env: &Env, prot: &Protector, opts: &ScanOptions, seen:
         }
     }
     for root in roots {
-        // Vùng cấm luôn thắng: thư mục gốc nằm trong vùng cấm thì bỏ cả luật này cho thư mục đó.
+        // Vùng cấm luôn thắng: thư mục gốc nằm trong vùng cấm thì bỏ qua.
         if !prot.rule_dir_allowed(&root) {
-            acc.r.notes.push(format!("Bỏ qua {} vì nằm trong vùng cấm.", root.display()));
+            stats.notes.push(format!("Bỏ qua {} vì nằm trong vùng cấm.", root.display()));
             continue;
         }
         let md = match std::fs::symlink_metadata(&root) {
             Ok(m) => m,
             Err(_) => {
-                acc.r.access_errors += 1;
+                stats.access_errors += 1;
                 continue;
             }
         };
         if skip_kind(&md).is_some() {
-            acc.r.skipped_links += 1;
+            stats.skipped_links += 1;
             continue;
         }
-        acc.r.paths.push(root.to_string_lossy().into_owned());
+        stats.paths.push(root.to_string_lossy().into_owned());
         if md.is_file() {
-            consider_file(&mut acc, &root, &md, rule, &m, prot, cutoff);
-        } else if md.is_dir() {
-            walk_dir(&mut acc, &root, rule, &m, prot, cutoff, cancel);
+            if accept(&root, &md, rule, &m, prot, cutoff, seen, stats) {
+                on_file(Candidate { path: &root, meta: &md, root: &root });
+            }
+            continue;
+        }
+        if !md.is_dir() {
+            continue;
+        }
+        let max_depth = if rule.recursive { usize::MAX } else { 1 };
+        let walker = jwalk::WalkDir::new(&root)
+            .follow_links(false)
+            .skip_hidden(false)
+            .max_depth(max_depth)
+            .process_read_dir(|_, _, _, children| {
+                // Không đi vào junction, symlink, điểm gắn.
+                for c in children.iter_mut().flatten() {
+                    if c.file_type.is_dir() || c.file_type.is_symlink() {
+                        if let Ok(md) = std::fs::symlink_metadata(c.path()) {
+                            if skip_kind(&md).is_some() {
+                                c.read_children_path = None;
+                            }
+                        }
+                    }
+                }
+            });
+        for entry in walker {
+            if cancel.load(Ordering::Relaxed) {
+                return;
+            }
+            let entry = match entry {
+                Ok(e) => e,
+                Err(_) => {
+                    stats.access_errors += 1;
+                    continue;
+                }
+            };
+            let path = entry.path();
+            let meta = match std::fs::symlink_metadata(&path) {
+                Ok(m) => m,
+                Err(_) => {
+                    stats.access_errors += 1;
+                    continue;
+                }
+            };
+            if skip_kind(&meta).is_some() {
+                if entry.depth > 0 {
+                    stats.skipped_links += 1;
+                }
+                continue;
+            }
+            if meta.is_file() {
+                if accept(&path, &meta, rule, &m, prot, cutoff, seen, stats) {
+                    on_file(Candidate { path: &path, meta: &meta, root: &root });
+                }
+            } else if meta.is_dir() && entry.depth > 0 {
+                on_dir(&path, &meta, &root);
+            }
         }
     }
+}
 
-    let mut r = acc.r;
-    r.top_files = acc.top;
-    if !owner_running.is_empty() && r.level == SafetyLevel::Safe {
-        r.level = SafetyLevel::Review;
-        r.notes.push(format!(
-            "{} đang chạy. Đóng phần mềm này trước khi dọn để dọn được hết.",
-            owner_running.join(", ")
-        ));
+#[allow(clippy::too_many_arguments)]
+fn accept(
+    path: &Path,
+    meta: &std::fs::Metadata,
+    rule: &Rule,
+    m: &Matcher,
+    prot: &Protector,
+    cutoff: i64,
+    seen: &mut HashSet<PathBuf>,
+    stats: &mut WalkStats,
+) -> bool {
+    if !m.accepts(path) {
+        return false;
     }
-    if r.needs_admin && !opts.elevated && r.access_errors > 0 {
-        r.notes.push("Một số thư mục cần quyền quản trị mới đọc được, dung lượng thật có thể lớn hơn.".into());
+    // Cùng một tệp có thể khớp hai mẫu (ví dụ %TEMP% và %LOCALAPPDATA%\Temp): chỉ tính một lần.
+    if !seen.insert(path.to_path_buf()) {
+        return false;
     }
-    if r.skipped_documents.count > 0 {
-        r.notes.push(format!(
+    let size = meta.len();
+    if prot.check(path).is_some() {
+        stats.skipped_protected.count += 1;
+        stats.skipped_protected.size += size;
+        return false;
+    }
+    if rule.level != SafetyLevel::Danger && prot.is_document(path) {
+        stats.skipped_documents.count += 1;
+        stats.skipped_documents.size += size;
+        return false;
+    }
+    if rule.min_age_hours > 0 && modified_secs(meta) > cutoff {
+        stats.skipped_recent.count += 1;
+        stats.skipped_recent.size += size;
+        return false;
+    }
+    true
+}
+
+/// Phần mềm chủ của luật đang chạy.
+pub fn owners_running(rule: &Rule, running: &HashSet<String>) -> Vec<String> {
+    rule.owner_processes
+        .iter()
+        .filter(|p| running.contains(&p.to_lowercase()))
+        .cloned()
+        .collect()
+}
+
+/// Mức sau khi điều chỉnh theo tình trạng máy.
+pub fn effective_level(rule: &Rule, owner_running: &[String]) -> SafetyLevel {
+    if !owner_running.is_empty() && rule.level == SafetyLevel::Safe {
+        SafetyLevel::Review
+    } else {
+        rule.level
+    }
+}
+
+fn scan_rule(rule: &Rule, env: &Env, prot: &Protector, opts: &ScanOptions, seen: &mut HashSet<PathBuf>, cancel: &AtomicBool) -> GroupResult {
+    let now = if opts.now > 0 { opts.now } else { now_secs() };
+    let owner_running = owners_running(rule, &opts.running_processes);
+    let mut stats = WalkStats::default();
+    let mut size = 0u64;
+    let mut count = 0u64;
+    let mut top: Vec<FileEntry> = vec![];
+    walk_rule(
+        rule,
+        env,
+        prot,
+        now,
+        seen,
+        cancel,
+        &mut stats,
+        &mut |c| {
+            let s = c.meta.len();
+            size += s;
+            count += 1;
+            push_top(&mut top, FileEntry { path: c.path.to_string_lossy().into_owned(), size: s, modified: modified_secs(c.meta) });
+        },
+        &mut |_, _, _| {},
+    );
+    let level = effective_level(rule, &owner_running);
+    let mut notes = stats.notes;
+    if level != rule.level {
+        notes.push(format!("{} đang chạy. Đóng phần mềm này trước khi dọn để dọn được hết.", owner_running.join(", ")));
+    }
+    if rule.needs_admin && !opts.elevated && stats.access_errors > 0 {
+        notes.push("Một số thư mục cần quyền quản trị mới đọc được, dung lượng thật có thể lớn hơn.".into());
+    }
+    if stats.skipped_documents.count > 0 {
+        notes.push(format!(
             "Có {} tệp tài liệu (Word, Excel, PDF...) lẫn trong đây. Chúng được tách riêng và không bao giờ được chọn sẵn.",
-            r.skipped_documents.count
+            stats.skipped_documents.count
         ));
     }
-    if r.uncertain {
-        r.notes.push("Đường dẫn của luật này chưa được kiểm chứng trên máy thật.".into());
+    if rule.uncertain {
+        notes.push("Đường dẫn của luật này chưa được kiểm chứng trên máy thật.".into());
     }
-    r
+    if let Some(r) = &rule.clean_disabled {
+        notes.push(r.clone());
+    }
+    GroupResult {
+        rule_id: rule.id.clone(),
+        name: rule.name.clone(),
+        group: rule.group.clone(),
+        description: rule.description.clone(),
+        base_level: rule.level,
+        level,
+        needs_admin: rule.needs_admin,
+        uncertain: rule.uncertain,
+        clean_disabled: rule.clean_disabled.clone(),
+        size,
+        file_count: count,
+        paths: stats.paths,
+        top_files: top,
+        owner_running,
+        skipped_recent: stats.skipped_recent,
+        skipped_documents: stats.skipped_documents,
+        skipped_protected: stats.skipped_protected,
+        skipped_links: stats.skipped_links,
+        access_errors: stats.access_errors,
+        notes,
+    }
 }
 
 /// Chạy toàn bộ bộ luật. Gọi `progress` trước mỗi luật.

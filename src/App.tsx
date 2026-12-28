@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { api, DriveInfo, ScanProgress, ScanReport, SystemInfo } from "./api";
+import { api, DriveInfo, ScanProgress, ScanReport, Settings as SettingsT, SystemInfo } from "./api";
 import Overview from "./pages/Overview";
 import Cleanup from "./pages/Cleanup";
 import Analyzer from "./pages/Analyzer";
@@ -30,10 +30,12 @@ export default function App() {
   const [drives, setDrives] = useState<DriveInfo[]>([]);
   const [scan, setScan] = useState<ScanState>({ report: null, running: false, progress: null, error: null, finishedAt: null });
   const [analyzeTarget, setAnalyzeTarget] = useState<string | null>(null);
+  const [settings, setSettings] = useState<SettingsT | null>(null);
 
   useEffect(() => {
     api.systemInfo().then(setInfo).catch(() => {});
     api.drives().then(setDrives).catch(() => {});
+    api.settings().then(setSettings).catch(() => {});
     const un = api.onScanProgress((p) => setScan((s) => ({ ...s, progress: p })));
     return () => {
       un.then((f) => f());
@@ -81,17 +83,17 @@ export default function App() {
           <br />
           Quyền: {info?.elevated ? "quản trị" : "người dùng thường"}
           <br />
-          Giai đoạn 1: chỉ quét, chưa xóa
+          {settings?.dry_run ? "Đang bật Chạy thử: không xóa gì" : "Dọn thật: cache An toàn xóa hẳn"}
         </div>
       </nav>
       <main className="content">
         {page === "overview" && (
           <Overview drives={drives} scan={scan} info={info} onScan={startScan} onAnalyze={openAnalyzer} onOpenCleanup={() => setPage("cleanup")} />
         )}
-        {page === "cleanup" && <Cleanup scan={scan} onScan={startScan} info={info} />}
+        {page === "cleanup" && <Cleanup scan={scan} onScan={startScan} info={info} settings={settings} />}
         {page === "analyzer" && <Analyzer drives={drives} initialTarget={analyzeTarget} />}
         {page === "history" && <History />}
-        {page === "settings" && <Settings info={info} />}
+        {page === "settings" && <Settings info={info} settings={settings} onSaved={setSettings} />}
       </main>
     </div>
   );

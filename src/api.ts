@@ -42,6 +42,7 @@ export interface GroupResult {
   level: Level;
   needs_admin: boolean;
   uncertain: boolean;
+  clean_disabled: string | null;
   size: number;
   file_count: number;
   paths: string[];
@@ -136,6 +137,87 @@ export interface RuleSet {
   rules: Rule[];
 }
 
+export type SafeAction = "delete" | "quarantine";
+
+export interface Settings {
+  safe_action: SafeAction;
+  quarantine_days: number;
+  dry_run: boolean;
+  expert_mode: boolean;
+  keep_dirs: string[];
+}
+
+export interface CleanRequest {
+  rule_ids: string[];
+  allow_running: string[];
+  danger_ack: string[];
+}
+
+export interface CleanGroup {
+  rule_id: string;
+  name: string;
+  level: Level | null;
+  deleted_count: number;
+  deleted_size: number;
+  quarantined_count: number;
+  quarantined_size: number;
+  locked: number;
+  changed: number;
+  failed: number;
+  skipped_reason: string | null;
+}
+
+export interface CleanReport {
+  session_id: string;
+  dry_run: boolean;
+  deleted_count: number;
+  deleted_size: number;
+  quarantined_count: number;
+  quarantined_size: number;
+  locked: number;
+  failed: number;
+  groups: CleanGroup[];
+  cancelled: boolean;
+  journal_error: string | null;
+}
+
+export interface CleanProgress {
+  rule_name: string;
+  index: number;
+  total: number;
+  files_done: number;
+}
+
+export interface SessionSummary {
+  id: string;
+  started_at: number;
+  dry_run: boolean;
+  deleted_size: number;
+  deleted_count: number;
+  quarantined_size: number;
+  quarantined_count: number;
+  skipped_count: number;
+  in_quarantine_size: number;
+  in_quarantine_count: number;
+  expires_at: number;
+}
+
+export interface QuarantineItem {
+  session_id: string;
+  index: number;
+  rule_id: string;
+  path: string;
+  size: number;
+  expires_at: number;
+}
+
+export interface RestoreReport {
+  restored: number;
+  restored_size: number;
+  conflicts: string[];
+  failed: string[];
+}
+
 export const api = {
   systemInfo: () => invoke<SystemInfo>("system_info"),
   rules: () => invoke<RuleSet>("get_rules"),
@@ -144,6 +226,15 @@ export const api = {
   analyze: (path: string) => invoke<DiskReport>("run_analyze", { path }),
   cancel: () => invoke<void>("cancel_job"),
   reveal: (path: string) => invoke<void>("reveal_path", { path }),
+  clean: (request: CleanRequest) => invoke<CleanReport>("run_clean", { request }),
+  settings: () => invoke<Settings>("get_settings"),
+  saveSettings: (settings: Settings) => invoke<Settings>("save_settings", { settings }),
+  history: () => invoke<SessionSummary[]>("list_history"),
+  quarantine: () => invoke<QuarantineItem[]>("list_quarantine"),
+  restore: (sessionId: string, indexes: number[]) => invoke<RestoreReport>("restore_items", { sessionId, indexes }),
+  purge: (sessionId: string, indexes: number[]) => invoke<number>("purge_items", { sessionId, indexes }),
+  onCleanProgress: (cb: (p: CleanProgress) => void): Promise<UnlistenFn> =>
+    listen<CleanProgress>("clean-progress", (e) => cb(e.payload)),
   onScanProgress: (cb: (p: ScanProgress) => void): Promise<UnlistenFn> =>
     listen<ScanProgress>("scan-progress", (e) => cb(e.payload)),
   onAnalyzeProgress: (cb: (p: AnalyzeProgress) => void): Promise<UnlistenFn> =>

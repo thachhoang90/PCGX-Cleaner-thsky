@@ -2,11 +2,18 @@
 
 Ứng dụng dọn dẹp máy tính cho Windows và macOS: quét tệp rác, cache do hệ điều hành và phần mềm sinh ra, phân tích ổ đĩa theo thể loại tệp, và chỉ đề xuất xóa những gì chắc chắn an toàn.
 
-## Trạng thái: bản 0.1 (giai đoạn 1, chỉ quét)
+## Trạng thái: bản 0.2 (giai đoạn 2, dọn an toàn)
 
-Bản này chỉ đọc, chưa có chức năng xóa. Mục đích là kiểm tra số liệu quét trên máy thật trước khi bật chức năng dọn ở giai đoạn 2.
+Bản 0.2 thêm chức năng dọn:
 
-Đã có:
+- Cache mức An toàn được xóa hẳn (có thể đổi sang cách ly trong Cài đặt). Mục Cần xem và Nguy hiểm luôn được cách ly 7 ngày (đổi được 3 đến 30 ngày), khôi phục về đúng chỗ cũ bằng một nút bấm.
+- Lõi không tin danh sách tệp từ giao diện: lúc dọn nó quét lại theo luật, áp lại mọi bộ lọc và kiểm tra lại từng tệp ngay trước khi xóa (còn đó, chưa đổi kích thước hay giờ sửa, không thành liên kết, không thuộc vùng cấm). Tệp đang mở được bỏ qua.
+- Hộp thoại xác nhận trước mỗi lần dọn: nhóm Nguy hiểm phải bật chế độ chuyên gia và tích "Tôi hiểu"; phần mềm chủ đang chạy thì nhóm đó bị bỏ qua, trừ khi anh cho dọn phần không bị khóa.
+- Lịch sử và hoàn tác: nhật ký từng lần dọn, danh sách tệp đang cách ly, khôi phục hoặc xóa hẳn. Không ghi đè nếu chỗ cũ đã có tệp mới.
+- Cài đặt: cách xóa, số ngày giữ cách ly, chế độ Chạy thử, chế độ chuyên gia, thư mục muốn giữ.
+- Bộ đệm Windows Update và Windows.old vẫn chỉ quét, sẽ dọn ở giai đoạn 4.
+
+Từ bản 0.1:
 
 - Quét nhanh theo bộ luật: 32 luật cho Windows (tệp tạm, báo cáo lỗi, bộ đệm hình thu nhỏ, Windows Update, cache của Chrome, Edge, Brave, Cốc Cốc, Firefox, VS Code, Discord, Slack, Claude, công cụ lập trình...), 9 luật cho macOS.
 - Ba mức an toàn: An toàn (chọn sẵn), Cần xem, Nguy hiểm (khóa). Phần mềm chủ đang chạy thì nhóm đó tự hạ từ An toàn xuống Cần xem.
@@ -23,14 +30,14 @@ Mỗi lần có mã mới, GitHub Actions tự đóng gói bộ cài.
 2. Kéo xuống mục Artifacts, tải `PCGX-Cleaner-Windows` hoặc `PCGX-Cleaner-macOS` (cần đăng nhập GitHub).
 3. Giải nén.
 
-Windows: chạy tệp `PCGX Cleaner_0.1.0_x64-setup.exe`. Bản chưa ký số nên Windows SmartScreen sẽ cảnh báo: bấm "More info" rồi "Run anyway". Muốn đọc đủ các thư mục cần quyền quản trị, bấm chuột phải vào PCGX Cleaner và chọn "Run as administrator".
+Windows: chạy tệp `PCGX Cleaner_0.2.0_x64-setup.exe`. Bản chưa ký số nên Windows SmartScreen sẽ cảnh báo: bấm "More info" rồi "Run anyway". Muốn đọc đủ các thư mục cần quyền quản trị, bấm chuột phải vào PCGX Cleaner và chọn "Run as administrator".
 
 macOS: mở tệp `.dmg`, kéo PCGX Cleaner vào Applications. Bản chưa ký số nên lần đầu phải bấm chuột phải vào ứng dụng, chọn Open rồi Open. Để quét đủ cache của các ứng dụng sandbox, bật Full Disk Access cho PCGX Cleaner trong System Settings > Privacy & Security.
 
 ## Cấu trúc mã
 
 ```
-crates/pcgx-core/   Lõi Rust: bộ luật, vùng cấm, quét rác, phân tích ổ đĩa (không có hàm xóa)
+crates/pcgx-core/   Lõi Rust: bộ luật, vùng cấm, quét rác, phân tích ổ đĩa, dọn, cách ly, lịch sử
 rules/              Bộ luật JSON cho Windows, macOS và danh sách vùng cấm
 src-tauri/          Lớp ứng dụng Tauri 2, các lệnh gọi từ giao diện
 src/                Giao diện React + TypeScript
@@ -70,8 +77,8 @@ Kiểm thử `no_windows_rule_points_into_protected_zone` sẽ báo lỗi nếu 
 
 | Giai đoạn | Nội dung | Trạng thái |
 |---|---|---|
-| 1 | Lõi quét, bộ luật Windows, giao diện, bộ cài chạy thử | Bản 0.1 |
-| 2 | Xóa an toàn: kiểm tra tệp đang mở, cách ly 7 ngày, lịch sử, hoàn tác, hộp thoại cảnh báo | Chưa làm |
+| 1 | Lõi quét, bộ luật Windows, giao diện, bộ cài chạy thử | Xong (0.1) |
+| 2 | Xóa an toàn: kiểm tra tệp đang mở, cách ly 7 ngày, lịch sử, hoàn tác, hộp thoại cảnh báo | Xong (0.2) |
 | 3 | Phân tích ổ đĩa nâng cao: đọc MFT, sơ đồ khối, chuyển tệp vào thùng rác | Chưa làm |
 | 4 | Tác vụ cần quyền quản trị: Windows Update, DISM, Windows.old | Chưa làm |
 | 5 | Hoàn thiện bản macOS | Chưa làm |

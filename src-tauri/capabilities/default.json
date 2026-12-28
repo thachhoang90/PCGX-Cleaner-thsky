@@ -3,5 +3,5 @@
   "identifier": "default",
   "description": "Quyền của cửa sổ chính",
   "windows": ["main"],
-  "permissions": ["core:default"]
+  "permissions": ["core:default", "dialog:allow-open"]
 }

@@ -1,13 +1,15 @@
 //! Lõi của PCGX Cleaner: bộ luật, mở rộng đường dẫn, vùng cấm,
 //! quét rác (chỉ đọc) và phân tích ổ đĩa.
 //!
-//! Giai đoạn 1: KHÔNG có hàm xóa nào trong crate này. Mọi thao tác
-//! đều chỉ đọc siêu dữ liệu tệp.
+//! Quét và phân tích chỉ đọc. Mọi thao tác xóa nằm trong module `clean`,
+//! luôn quét lại và kiểm tra lại từng tệp ngay trước khi xóa.
 
 pub mod analyze;
 pub mod category;
+pub mod clean;
 pub mod env;
 pub mod fsmeta;
+pub mod history;
 pub mod model;
 pub mod protect;
 pub mod rules;
