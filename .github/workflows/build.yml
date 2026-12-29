@@ -3,6 +3,8 @@ name: Kiểm thử và đóng gói
 on:
   push:
     branches: ['**']
+    # Đẩy thẻ dạng v0.6.0 thì có thêm bản nháp phát hành (draft release), chỉ chủ kho thấy cho tới khi bấm Publish.
+    tags: ['v*']
   pull_request:
   workflow_dispatch:
 
@@ -68,8 +70,55 @@ jobs:
         run: cargo test -p pcgx-core
       - name: Cài gói giao diện
         run: npm ci
+      - name: Kiểm chữ ký bộ luật (nếu kho đã có khóa và tệp .sig)
+        shell: bash
+        run: |
+          if grep -qv '^#' rules/update-pubkey.txt; then
+            for f in rules/windows.json rules/macos.json; do
+              if [ -f "$f.sig" ]; then node scripts/rules-sign.mjs verify "$f"; fi
+            done
+          fi
+      # Ký số: chỉ chạy khi chủ kho đã thêm secret tương ứng (xem docs/ky-so.md). Chưa có thì đóng gói không ký như cũ.
+      - name: Nạp chứng thư ký số Windows (nếu có)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          PFX_BASE64: ${{ secrets.WINDOWS_CERTIFICATE }}
+          PFX_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
+        run: |
+          if (-not $env:PFX_BASE64) { Write-Host "Chưa có chứng thư Windows, đóng gói không ký."; exit 0 }
+          $pfx = Join-Path $env:RUNNER_TEMP "cert.pfx"
+          [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:PFX_BASE64))
+          $pw = ConvertTo-SecureString $env:PFX_PASSWORD -AsPlainText -Force
+          $cert = Import-PfxCertificate -FilePath $pfx -CertStoreLocation Cert:\CurrentUser\My -Password $pw
+          Remove-Item $pfx
+          $conf = @{ bundle = @{ windows = @{ certificateThumbprint = $cert.Thumbprint; digestAlgorithm = "sha256"; timestampUrl = "http://timestamp.digicert.com" } } } | ConvertTo-Json -Depth 5
+          Set-Content -Path src-tauri/tauri.sign.json -Value $conf
+          "TAURI_SIGN_ARGS=--config src-tauri/tauri.sign.json" | Out-File -FilePath $env:GITHUB_ENV -Append
+      - name: Nạp chứng thư ký số và công chứng macOS (nếu có)
+        if: runner.os == 'macOS'
+        shell: bash
+        env:
+          CERT: ${{ secrets.APPLE_CERTIFICATE }}
+          CERT_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          AID: ${{ secrets.APPLE_ID }}
+          APW: ${{ secrets.APPLE_PASSWORD }}
+          TEAM: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          if [ -z "$CERT" ]; then echo "Chưa có chứng thư Apple, đóng gói không ký."; exit 0; fi
+          {
+            echo "APPLE_CERTIFICATE=$CERT"
+            echo "APPLE_CERTIFICATE_PASSWORD=$CERT_PASSWORD"
+            echo "APPLE_SIGNING_IDENTITY=$IDENTITY"
+            if [ -n "$AID" ]; then
+              echo "APPLE_ID=$AID"
+              echo "APPLE_PASSWORD=$APW"
+              echo "APPLE_TEAM_ID=$TEAM"
+            fi
+          } >> "$GITHUB_ENV"
       - name: Đóng gói bằng Tauri
-        run: npm run tauri build -- ${{ matrix.args }}
+        run: npm run tauri build -- ${{ matrix.args }} ${{ env.TAURI_SIGN_ARGS }}
       - name: Tải bộ cài lên mục Artifacts
         uses: actions/upload-artifact@v4
         with:
@@ -77,3 +126,21 @@ jobs:
           path: ${{ matrix.paths }}
           if-no-files-found: error
           retention-days: 30
+
+  release:
+    name: Bản nháp phát hành
+    needs: bundle
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist-installers
+      - name: Tạo bản nháp phát hành (chưa công khai)
+        uses: softprops/action-gh-release@v2
+        with:
+          draft: true
+          name: PCGX Cleaner ${{ github.ref_name }}
+          files: dist-installers/**/*

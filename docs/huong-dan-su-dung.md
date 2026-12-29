@@ -1,0 +1,115 @@
+# Hướng dẫn sử dụng PCGX Cleaner
+
+PCGX Cleaner dọn tệp rác, cache do hệ điều hành và phần mềm sinh ra, và cho xem tệp nào đang chiếm chỗ. App chỉ đề xuất xóa những gì nằm trong bộ luật đã biết, và không bao giờ đụng vào vùng cấm.
+
+Bản này dùng cho PCGX Cleaner 0.6 trên Windows 10, 11 và macOS.
+
+## 1. Cài đặt
+
+### Windows
+
+1. Vào tab Actions của kho PCGX-Cleaner-thsky, mở lượt đóng gói mới nhất có dấu tích xanh, tải PCGX-Cleaner-Windows ở mục Artifacts (cần đăng nhập GitHub), giải nén.
+2. Chạy tệp `PCGX Cleaner_<phiên bản>_x64-setup.exe`.
+3. Bộ cài chưa ký số nên Windows SmartScreen cảnh báo. Bấm "More info" rồi "Run anyway".
+
+### macOS
+
+1. Tải PCGX-Cleaner-macOS ở cùng chỗ, giải nén, mở tệp .dmg, kéo PCGX Cleaner vào Applications.
+2. Lần đầu mở, macOS chặn vì app chưa ký số. Trên macOS 15 trở lên: System Settings > Privacy & Security, kéo xuống dưới, bấm "Open Anyway". Bản cũ hơn: bấm chuột phải vào app, chọn Open rồi Open.
+3. Nếu macOS báo app "bị hỏng", mở Terminal, chạy `xattr -cr "/Applications/PCGX Cleaner.app"` rồi mở lại.
+4. Bật Full Disk Access theo hướng dẫn ở trang Tác vụ hệ thống để app đọc được cache của Mail, Safari và các app sandbox.
+
+## 2. Các màn hình
+
+| Màn hình | Dùng để |
+|---|---|
+| Tổng quan | Xem dung lượng các ổ, bấm Quét nhanh |
+| Dọn rác | Xem rác theo nhóm và mức an toàn, chọn rồi dọn |
+| Phân tích ổ đĩa | Xem tệp nào chiếm chỗ: thể loại, sơ đồ khối, tệp lớn nhất, tệp trùng |
+| Tác vụ hệ thống | Việc cần quyền quản trị: Windows Update, DISM, Windows.old (Windows); nhật ký hệ thống, Time Machine, Full Disk Access (Mac) |
+| Lịch sử và hoàn tác | Xem từng lần dọn, khôi phục tệp đang cách ly |
+| Cài đặt | Cách xóa, số ngày cách ly, Chạy thử, chế độ chuyên gia, thư mục muốn giữ, bộ luật |
+| Hướng dẫn | Tóm tắt cách dùng ngay trong app |
+
+## 3. Dọn lần đầu
+
+1. Vào Cài đặt, bật Chạy thử. Ở chế độ này app chỉ ghi lại những gì nó định làm, không xóa gì.
+2. Ở Tổng quan, bấm Quét nhanh. Quét chỉ đọc.
+3. Sang Dọn rác. Mỗi nhóm có nhãn mức, dung lượng và số tệp. Nhóm An toàn được chọn sẵn.
+4. Bấm Dọn, đọc hộp thoại xác nhận, bấm đồng ý.
+5. Mở Lịch sử và hoàn tác để xem lần chạy thử. Thấy ổn thì tắt Chạy thử và dọn thật.
+
+## 4. Mức an toàn
+
+| Mức | Là gì | App xử lý thế nào |
+|---|---|---|
+| An toàn | Cache, tệp tạm phần mềm tự tạo lại | Chọn sẵn. Mặc định xóa hẳn; đổi được sang cách ly |
+| Cần xem | Có thể còn cần, ví dụ gói cập nhật, bản đóng gói cũ | Không chọn sẵn. Luôn cách ly |
+| Nguy hiểm | Ví dụ bản sao lưu iPhone | Chỉ chọn được ở chế độ chuyên gia, phải tích xác nhận. Luôn cách ly |
+
+Thêm vài quy tắc luôn áp dụng:
+
+- Phần mềm chủ đang chạy (ví dụ Chrome) thì nhóm cache của nó tự hạ xuống Cần xem và không dọn, trừ khi anh cho dọn phần không bị khóa. Tệp đang mở luôn được bỏ qua.
+- Lúc dọn, app quét lại và kiểm lại từng tệp ngay trước khi xóa: còn đó, chưa đổi kích thước hay giờ sửa, không phải liên kết, không thuộc vùng cấm.
+- App không đi theo symlink hay junction, và không đụng tệp chỉ nằm trên OneDrive để khỏi kích hoạt tải về.
+
+## 5. Vùng cấm
+
+Vùng cấm thắng mọi luật, kể cả bộ luật tải về:
+
+- Thư mục hệ thống (Windows, Program Files; /System, /usr, /Applications trên Mac).
+- Tài liệu của anh: Documents, Desktop, Pictures, Videos hoặc Movies, Music, Downloads, OneDrive, iCloud Drive.
+- Khóa và ví: tệp .pem, .key, .pfx, khóa SSH, ví tiền mã hóa, tệp .env, mật khẩu và cookie trình duyệt.
+- Ổ đĩa ảo: .vhdx, .vmdk, .vdi, .qcow2.
+- Tệp tài liệu (Word, Excel, PowerPoint, PDF...) lẫn trong thư mục rác được tách riêng, không tính là rác.
+- Thư mục anh thêm ở Cài đặt > Thư mục muốn giữ.
+
+## 6. Cách ly và hoàn tác
+
+- Tệp cách ly nằm trong thư mục dữ liệu của app, giữ 7 ngày (đổi được 3, 14 hoặc 30 ngày), rồi tự xóa hẳn khi mở app.
+- Lịch sử và hoàn tác cho khôi phục từng tệp hoặc cả lần dọn về đúng chỗ cũ. Chỗ cũ đã có tệp mới cùng tên thì app không ghi đè.
+- Tệp đã xóa hẳn (mức An toàn khi để mặc định) không khôi phục được. Muốn chắc ăn, chọn "Cache An toàn: cách ly trước" trong Cài đặt.
+
+## 7. Phân tích ổ đĩa
+
+- Chọn ổ, bấm Phân tích. Phần này chỉ đọc. Ổ hệ thống có thể mất vài phút.
+- Thanh màu và bảng thống kê chia theo 9 thể loại tệp.
+- Sơ đồ khối: ô càng to, thư mục càng nặng. Bấm ô để đi sâu (tối đa 4 tầng), bấm thanh đường dẫn để quay lại, bấm ô tệp để mở thư mục chứa.
+- Tệp lớn nhất: tích chọn rồi chuyển vào thùng rác. Tệp vùng cấm không chọn được. Lấy lại trong Recycle Bin hoặc Trash cho tới khi anh dọn thùng rác. Trên Mac, lần đầu macOS có thể hỏi cho phép điều khiển Finder.
+- Tệp trùng: chọn kích thước tối thiểu, bấm Tìm tệp trùng. App so kích thước, rồi 64 KB đầu và cuối, rồi toàn bộ nội dung bằng mã băm BLAKE3. Mỗi nhóm luôn phải giữ lại ít nhất một bản.
+
+## 8. Tác vụ hệ thống
+
+### Windows
+
+1. Bấm "Mở lại với quyền quản trị". Windows hỏi xác nhận, app đóng và mở lại.
+2. Bộ đệm Windows Update: app kiểm Windows không đang cài cập nhật hay chờ khởi động lại, dừng dịch vụ Windows Update và BITS, xóa gói đã tải, bật lại đúng các dịch vụ đã chạy.
+3. Thành phần cũ của Windows: bấm Phân tích để xem DISM đánh giá, rồi "Dọn bằng DISM". Mất vài phút tới hơn mười phút, không tắt máy khi đang chạy. Các bản cập nhật đã cài vẫn gỡ được.
+4. Windows.old: tích "Tôi hiểu sẽ không quay về được bản Windows cũ", bấm gỡ. App gọi Disk Cleanup của Windows.
+5. Cài đặt > Xóa khi khởi động lại: cache An toàn bị khóa sẽ được Windows xóa ở lần khởi động lại tới (cần quyền quản trị).
+
+### macOS
+
+1. Full Disk Access: bấm "Mở cài đặt", bật công tắc cạnh PCGX Cleaner, mở lại app, bấm "Kiểm tra lại".
+2. Nhật ký hệ thống: xóa nhật ký và báo cáo lỗi trong /Library/Logs cũ hơn 7 ngày. macOS hỏi mật khẩu quản trị.
+3. Ảnh chụp cục bộ của Time Machine: chọn ảnh chụp, tích xác nhận, bấm xóa. macOS hỏi mật khẩu quản trị. Bản sao lưu trên ổ Time Machine không bị ảnh hưởng.
+
+Mọi tác vụ đều ghi vào Lịch sử, và Chạy thử cũng áp dụng.
+
+## 9. Bộ luật và cập nhật
+
+- Cài đặt > Bộ luật cho biết đang dùng bản nào và nguồn của nó.
+- Bật "Tự kiểm tra bộ luật mới" thì mỗi ngày app kiểm một lần khi mở. Bấm "Kiểm tra ngay" để kiểm liền.
+- App chỉ nhận bộ luật có chữ ký đúng, mới hơn bản đang dùng, và không có luật nào trỏ vào vùng cấm. Chi tiết cho người quản lý kho ở docs/cap-nhat-bo-luat.md.
+- "Dùng lại bộ luật đi kèm" bỏ bản tải về.
+
+## 10. Khi có lỗi
+
+Ghi lại màn hình nào, bấm nút nào, thông báo gì, chụp màn hình nếu được. Lịch sử và hoàn tác cho biết app đã xóa hay cách ly những gì, và tệp cách ly khôi phục được trong số ngày giữ.
+
+Dữ liệu của app (cài đặt, lịch sử, tệp cách ly, bộ luật tải về) nằm ở:
+
+- Windows: `%LOCALAPPDATA%\com.thsky.pcgxcleaner`
+- macOS: `~/Library/Application Support/com.thsky.pcgxcleaner`
+
+Gỡ app không xóa thư mục này; muốn xóa sạch thì xóa thủ công sau khi gỡ.

@@ -7,7 +7,7 @@ use pcgx_core::clean::{clean, CleanOptions, CleanReport, CleanRequest};
 use pcgx_core::dupes::{find_duplicates, DupReport};
 use pcgx_core::history::{Action, JournalEntry, QuarantineItem, RestoreReport, Session, SessionSummary, Store};
 use pcgx_core::trash::trash_allowed;
-use pcgx_core::rules::{builtin_rules_current, RuleSet};
+use pcgx_core::rules::RuleSet;
 use pcgx_core::scan::{quick_scan, ScanOptions, ScanReport};
 use pcgx_core::{Env, Protector};
 use serde::Serialize;
@@ -20,6 +20,7 @@ use tauri::{AppHandle, Emitter, Manager, State};
 mod elevation;
 mod settings;
 mod systask;
+mod rulesupd;
 use settings::Settings;
 
 #[derive(Default)]
@@ -62,7 +63,7 @@ fn os_name() -> &'static str {
 
 #[tauri::command]
 fn system_info(app: AppHandle) -> SystemInfo {
-    let rules = builtin_rules_current();
+    let rules = rulesupd::current(&app);
     SystemInfo {
         os: os_name(),
         app_version: app.package_info().version.to_string(),
@@ -81,8 +82,23 @@ fn full_disk_access() -> Option<bool> {
 }
 
 #[tauri::command]
-fn get_rules() -> RuleSet {
-    builtin_rules_current()
+fn get_rules(app: AppHandle) -> RuleSet {
+    rulesupd::current(&app)
+}
+
+#[tauri::command]
+fn rules_info(app: AppHandle) -> rulesupd::RulesInfo {
+    rulesupd::info(&app)
+}
+
+#[tauri::command]
+fn apply_rules_update(app: AppHandle, json: String, sig: String) -> Result<String, String> {
+    rulesupd::apply(&app, &json, &sig)
+}
+
+#[tauri::command]
+fn reset_rules(app: AppHandle) -> Result<(), String> {
+    rulesupd::reset(&app)
 }
 
 #[tauri::command]
@@ -148,7 +164,7 @@ async fn run_quick_scan(app: AppHandle, state: State<'_, AppState>) -> Result<Sc
     let res = tauri::async_runtime::spawn_blocking(move || {
         let env = Env::from_system();
         let prot = Protector::builtin(&env).with_keep(&settings.keep_dirs);
-        let rules = builtin_rules_current();
+        let rules = rulesupd::current(&app);
         let opts = ScanOptions {
             running_processes: running_processes(),
             now: 0,
@@ -176,7 +192,7 @@ async fn run_analyze(app: AppHandle, state: State<'_, AppState>, path: String) -
     let res = tauri::async_runtime::spawn_blocking(move || {
         let env = Env::from_system();
         let prot = Protector::builtin(&env).with_keep(&settings.keep_dirs);
-        let rules = builtin_rules_current();
+        let rules = rulesupd::current(&app);
         analyze_disk(&root, &rules, &env, &prot, &AnalyzeOptions::default(), &cancel, |p| {
             let _ = app.emit("analyze-progress", &p);
         })
@@ -196,7 +212,7 @@ async fn run_clean(app: AppHandle, state: State<'_, AppState>, request: CleanReq
     let res = tauri::async_runtime::spawn_blocking(move || {
         let env = Env::from_system();
         let prot = Protector::builtin(&env).with_keep(&settings.keep_dirs);
-        let rules = builtin_rules_current();
+        let rules = rulesupd::current(&app);
         // Các lựa chọn an toàn lấy từ Cài đặt đã lưu, không lấy từ giao diện.
         let req = CleanRequest {
             dry_run: settings.dry_run,
@@ -592,7 +608,10 @@ pub fn run() {
             relaunch_as_admin,
             run_system_task,
             dism_analyze,
-            open_full_disk_access
+            open_full_disk_access,
+            rules_info,
+            apply_rules_update,
+            reset_rules
         ])
         .run(tauri::generate_context!())
         .expect("không khởi động được PCGX Cleaner");

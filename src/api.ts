@@ -156,6 +156,18 @@ export interface Settings {
   expert_mode: boolean;
   keep_dirs: string[];
   delete_locked_on_reboot: boolean;
+  auto_update_rules: boolean;
+  rules_last_check: number;
+}
+
+export interface RulesInfo {
+  can_update: boolean;
+  source: "builtin" | "downloaded";
+  version: string;
+  builtin_version: string;
+  count: number;
+  json_url: string;
+  sig_url: string;
 }
 
 export interface CleanRequest {
@@ -327,6 +339,9 @@ export const api = {
   runSysTask: (task: SysTaskId, ack: boolean, dates?: string[]) =>
     invoke<SysReport>("run_system_task", { task, ack, dates: dates ?? null }),
   openFullDiskAccess: () => invoke<void>("open_full_disk_access"),
+  rulesInfo: () => invoke<RulesInfo>("rules_info"),
+  applyRulesUpdate: (json: string, sig: string) => invoke<string>("apply_rules_update", { json, sig }),
+  resetRules: () => invoke<void>("reset_rules"),
   dismAnalyze: () => invoke<DismAnalysis>("dism_analyze"),
   onSysProgress: (cb: (p: SysProgress) => void): Promise<UnlistenFn> =>
     listen<SysProgress>("systask-progress", (e) => cb(e.payload)),

@@ -16,6 +16,7 @@ pub mod history;
 pub mod model;
 pub mod protect;
 pub mod rules;
+pub mod rules_update;
 pub mod scan;
 pub mod trash;
 

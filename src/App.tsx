@@ -7,8 +7,10 @@ import History from "./pages/History";
 import Settings from "./pages/Settings";
 import SystemTasks from "./pages/SystemTasks";
 import MacSystemTasks from "./pages/MacSystemTasks";
+import Help from "./pages/Help";
+import { checkRules, dueForAutoCheck } from "./rulesUpdate";
 
-export type Page = "overview" | "cleanup" | "analyzer" | "system" | "history" | "settings";
+export type Page = "overview" | "cleanup" | "analyzer" | "system" | "history" | "settings" | "help";
 
 const NAV: { key: Page; label: string }[] = [
   { key: "overview", label: "Tổng quan" },
@@ -17,6 +19,7 @@ const NAV: { key: Page; label: string }[] = [
   { key: "system", label: "Tác vụ hệ thống" },
   { key: "history", label: "Lịch sử và hoàn tác" },
   { key: "settings", label: "Cài đặt" },
+  { key: "help", label: "Hướng dẫn" },
 ];
 
 export interface ScanState {
@@ -38,7 +41,18 @@ export default function App() {
   useEffect(() => {
     api.systemInfo().then(setInfo).catch(() => {});
     api.drives().then(setDrives).catch(() => {});
-    api.settings().then(setSettings).catch(() => {});
+    api
+      .settings()
+      .then(async (s) => {
+        setSettings(s);
+        // Tự kiểm tra bộ luật mới mỗi ngày một lần, im lặng khi không có gì mới.
+        if (dueForAutoCheck(s)) {
+          const r = await checkRules(s);
+          if (r.settings) setSettings(r.settings);
+          if (r.result.kind === "updated") api.systemInfo().then(setInfo).catch(() => {});
+        }
+      })
+      .catch(() => {});
     const un = api.onScanProgress((p) => setScan((s) => ({ ...s, progress: p })));
     return () => {
       un.then((f) => f());
@@ -99,6 +113,7 @@ export default function App() {
           (info?.os === "macos" ? <MacSystemTasks settings={settings} /> : <SystemTasks info={info} settings={settings} />)}
         {page === "history" && <History />}
         {page === "settings" && <Settings info={info} settings={settings} onSaved={setSettings} />}
+        {page === "help" && <Help info={info} />}
       </main>
     </div>
   );

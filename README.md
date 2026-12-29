@@ -2,7 +2,16 @@
 
 Ứng dụng dọn dẹp máy tính cho Windows và macOS: quét tệp rác, cache do hệ điều hành và phần mềm sinh ra, phân tích ổ đĩa theo thể loại tệp, và chỉ đề xuất xóa những gì chắc chắn an toàn.
 
-## Trạng thái: bản 0.5 (giai đoạn 5, hoàn thiện bản macOS)
+## Trạng thái: bản 0.6 (giai đoạn 6, hoàn thiện)
+
+Hướng dẫn sử dụng đầy đủ: [docs/huong-dan-su-dung.md](docs/huong-dan-su-dung.md).
+
+Bản 0.6 thêm:
+
+- Cập nhật bộ luật qua mạng: mỗi ngày một lần (tắt được) hoặc bấm "Kiểm tra ngay" trong Cài đặt. App chỉ nhận bộ luật có chữ ký ed25519 khớp khóa gắn trong app, mới hơn bản đang dùng, không có luật nào trỏ vào vùng cấm và không mở khóa các mục chỉ dọn bằng công cụ hệ điều hành. Vùng cấm không bao giờ tải qua mạng. Cách tạo khóa và ký: [docs/cap-nhat-bo-luat.md](docs/cap-nhat-bo-luat.md). Kho chưa có khóa nên tính năng này chưa bật.
+- Công cụ ký bộ luật `scripts/rules-sign.mjs` (chỉ cần Node.js) và ví dụ kiểm chữ ký bằng lõi `cargo run -p pcgx-core --example rules_verify`.
+- Trang Hướng dẫn trong app.
+- Chuẩn bị ký số: quy trình đóng gói tự ký khi chủ kho thêm secret chứng thư Windows hoặc Apple; chưa có thì đóng gói không ký như cũ. Đẩy thẻ dạng v0.6.0 thì có bản nháp phát hành. Chi tiết: [docs/ky-so.md](docs/ky-so.md).
 
 Bản 0.5 thêm cho macOS:
 
@@ -57,7 +66,7 @@ Mỗi lần có mã mới, GitHub Actions tự đóng gói bộ cài.
 2. Kéo xuống mục Artifacts, tải `PCGX-Cleaner-Windows` hoặc `PCGX-Cleaner-macOS` (cần đăng nhập GitHub).
 3. Giải nén.
 
-Windows: chạy tệp `PCGX Cleaner_0.5.0_x64-setup.exe`. Bản chưa ký số nên Windows SmartScreen sẽ cảnh báo: bấm "More info" rồi "Run anyway". Muốn đọc đủ các thư mục cần quyền quản trị và dùng trang Tác vụ hệ thống, bấm "Mở lại với quyền quản trị" trong app, hoặc bấm chuột phải vào PCGX Cleaner và chọn "Run as administrator".
+Windows: chạy tệp `PCGX Cleaner_0.6.0_x64-setup.exe`. Bản chưa ký số nên Windows SmartScreen sẽ cảnh báo: bấm "More info" rồi "Run anyway". Muốn đọc đủ các thư mục cần quyền quản trị và dùng trang Tác vụ hệ thống, bấm "Mở lại với quyền quản trị" trong app, hoặc bấm chuột phải vào PCGX Cleaner và chọn "Run as administrator".
 
 macOS: mở tệp `.dmg`, kéo PCGX Cleaner vào Applications. Bản chưa ký số nên lần đầu macOS sẽ chặn: trên macOS 14 trở về trước, bấm chuột phải vào ứng dụng, chọn Open rồi Open; trên macOS 15 trở lên, mở System Settings > Privacy & Security, kéo xuống dưới và bấm "Open Anyway". Nếu macOS báo ứng dụng "bị hỏng", mở Terminal và chạy `xattr -cr "/Applications/PCGX Cleaner.app"` rồi mở lại. Để quét đủ cache của các ứng dụng sandbox, bật Full Disk Access theo hướng dẫn ở trang Tác vụ hệ thống.
 
@@ -68,6 +77,8 @@ crates/pcgx-core/   Lõi Rust: bộ luật, vùng cấm, quét rác, phân tích
 rules/              Bộ luật JSON cho Windows, macOS và danh sách vùng cấm
 src-tauri/          Lớp ứng dụng Tauri 2, các lệnh gọi từ giao diện
 src/                Giao diện React + TypeScript
+scripts/            Công cụ tạo khóa và ký bộ luật
+docs/               Hướng dẫn sử dụng, cập nhật bộ luật, ký số
 .github/workflows/  Kiểm thử trên 3 hệ điều hành và đóng gói bộ cài
 ```
 
@@ -109,7 +120,7 @@ Kiểm thử `no_windows_rule_points_into_protected_zone` sẽ báo lỗi nếu 
 | 3 | Phân tích ổ đĩa nâng cao: duyệt song song, sơ đồ khối, chuyển tệp vào thùng rác, tệp trùng (chưa đọc MFT) | Xong (0.3) |
 | 4 | Tác vụ cần quyền quản trị: Windows Update, DISM, Windows.old, xóa khi khởi động lại | Xong (0.4) |
 | 5 | Hoàn thiện bản macOS: Full Disk Access, nhật ký hệ thống, ảnh chụp Time Machine, thêm luật | Xong (0.5) |
-| 6 | Cập nhật bộ luật tự động, ký số, hướng dẫn sử dụng | Chưa làm |
+| 6 | Cập nhật bộ luật có chữ ký, chuẩn bị ký số, hướng dẫn sử dụng | Xong (0.6), chờ chứng thư và khóa của chủ kho |
 
 ## Giấy phép
 

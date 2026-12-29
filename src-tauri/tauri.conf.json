@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "PCGX Cleaner",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "identifier": "com.thsky.pcgxcleaner",
   "build": {
     "beforeDevCommand": "npm run dev",
@@ -22,7 +22,7 @@
       }
     ],
     "security": {
-      "csp": "default-src 'self' ipc: http://ipc.localhost; style-src 'self' 'unsafe-inline'; img-src 'self' data:"
+      "csp": "default-src 'self' ipc: http://ipc.localhost; connect-src 'self' ipc: http://ipc.localhost https://raw.githubusercontent.com; style-src 'self' 'unsafe-inline'; img-src 'self' data:"
     }
   },
   "bundle": {
@@ -30,7 +30,7 @@
     "targets": ["nsis", "msi", "dmg", "app"],
     "publisher": "thsky",
     "shortDescription": "Dọn dẹp máy tính an toàn",
-    "longDescription": "PCGX Cleaner quét tệp rác, cache và phân tích ổ đĩa. Bản 0.5: quét, dọn an toàn, cách ly, sơ đồ khối, thùng rác, tệp trùng, tác vụ hệ thống Windows và macOS.",
+    "longDescription": "PCGX Cleaner quét tệp rác, cache và phân tích ổ đĩa. Bản 0.6: quét, dọn an toàn, cách ly, sơ đồ khối, thùng rác, tệp trùng, tác vụ hệ thống, cập nhật bộ luật có chữ ký.",
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",

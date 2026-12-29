@@ -4,3 +4,8 @@ node_modules
 /src-tauri/gen
 *.log
 .DS_Store
+
+# Khóa riêng để ký bộ luật: không bao giờ đưa lên kho.
+*.private.pem
+rules-signing-key*
+src-tauri/tauri.sign.json

@@ -28,11 +28,21 @@ pub struct Settings {
     /// Cache An toàn đang bị khóa thì hẹn xóa khi khởi động lại (chỉ Windows, cần quyền quản trị).
     #[serde(default)]
     pub delete_locked_on_reboot: bool,
+    /// Tự kiểm tra bộ luật mới mỗi ngày một lần khi mở app.
+    #[serde(default = "yes")]
+    pub auto_update_rules: bool,
+    /// Lần kiểm tra bộ luật gần nhất (giây kể từ 1970).
+    #[serde(default)]
+    pub rules_last_check: i64,
+}
+
+fn yes() -> bool {
+    true
 }
 
 impl Default for Settings {
     fn default() -> Self {
-        Self { safe_action: SafeAction::Delete, quarantine_days: 7, dry_run: false, expert_mode: false, keep_dirs: vec![], delete_locked_on_reboot: false }
+        Self { safe_action: SafeAction::Delete, quarantine_days: 7, dry_run: false, expert_mode: false, keep_dirs: vec![], delete_locked_on_reboot: false, auto_update_rules: true, rules_last_check: 0 }
     }
 }
 

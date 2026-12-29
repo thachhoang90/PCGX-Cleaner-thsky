@@ -1,0 +1,3 @@
+# Khóa công khai để kiểm chữ ký của bộ luật tải về (ed25519, base64 của 32 byte).
+# Dòng đầu tiên không bắt đầu bằng # là khóa. Chưa có khóa thì app không nhận bộ luật tải về.
+# Tạo khóa: node scripts/rules-sign.mjs keygen (xem docs/cap-nhat-bo-luat.md).

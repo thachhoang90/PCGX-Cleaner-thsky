@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { api, RuleSet, Settings as SettingsT, SystemInfo } from "../api";
 import { LevelBadge } from "../components/Badge";
+import RulesUpdate from "../components/RulesUpdate";
 
 const GROUP_LABEL: Record<string, string> = { system: "Hệ thống", browser: "Trình duyệt", app: "Phần mềm", dev: "Lập trình" };
 
@@ -108,6 +109,8 @@ export default function Settings({ info, settings, onSaved }: Props) {
               </label>
             )}
           </section>
+
+          <RulesUpdate settings={settings} onSaved={onSaved} save={save} />
 
           <section className="card">
             <h2>Thư mục muốn giữ</h2>
