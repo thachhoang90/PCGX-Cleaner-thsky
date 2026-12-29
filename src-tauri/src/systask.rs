@@ -8,8 +8,14 @@
 //!
 //! Ứng dụng không bao giờ tự nâng quyền: người dùng bấm "Mở lại với quyền quản trị"
 //! thì Windows hỏi UAC, app cũ đóng lại.
+//!
+//! Giai đoạn 5, macOS: app luôn chạy quyền thường. Tác vụ cần quyền quản trị gửi một lệnh
+//! cố định qua osascript "with administrator privileges", macOS tự hỏi mật khẩu.
+//! - Dọn nhật ký hệ thống trong /Library/Logs cũ hơn 7 ngày.
+//! - Xóa ảnh chụp cục bộ của Time Machine bằng tmutil.
+//! - Kiểm tra Full Disk Access và mở đúng trang Privacy & Security.
 
-#![cfg_attr(not(windows), allow(dead_code))]
+#![allow(dead_code)]
 
 use serde::Serialize;
 
@@ -27,6 +33,13 @@ pub struct SysStatus {
     pub winold_exists: bool,
     pub winold_size: u64,
     pub cleanmgr_available: bool,
+    /// macOS: đã bật Full Disk Access chưa (None nếu không xác định được).
+    pub full_disk_access: Option<bool>,
+    /// macOS: ngày của các ảnh chụp cục bộ Time Machine, dạng 2026-12-28-101500.
+    pub tm_snapshots: Vec<String>,
+    /// macOS: nhật ký hệ thống cũ hơn 7 ngày mà app đọc được (ước tính).
+    pub syslog_size: u64,
+    pub syslog_files: u64,
 }
 
 #[derive(Serialize, Default)]
@@ -76,6 +89,179 @@ pub fn parse_dism_analysis(out: &str) -> DismAnalysis {
         a.lines.push((k, v));
     }
     a
+}
+
+/// Lấy ngày từ kết quả `tmutil listlocalsnapshots /`, chỉ nhận ảnh chụp của Time Machine.
+pub fn parse_tm_snapshots(out: &str) -> Vec<String> {
+    out.lines()
+        .filter_map(|l| l.trim().strip_prefix("com.apple.TimeMachine.")?.strip_suffix(".local").map(|d| d.to_string()))
+        .filter(|d| valid_tm_date(d))
+        .collect()
+}
+
+/// Ngày ảnh chụp hợp lệ: đúng dạng YYYY-MM-DD-HHMMSS, chỉ có số và gạch nối.
+/// Đây là điều kiện để ghép vào lệnh chạy với quyền quản trị.
+pub fn valid_tm_date(d: &str) -> bool {
+    let b = d.as_bytes();
+    b.len() == 17
+        && b.iter().enumerate().all(|(i, c)| if matches!(i, 4 | 7 | 10) { *c == b'-' } else { c.is_ascii_digit() })
+}
+
+/// Thoát chuỗi để đặt trong dấu ngoặc kép của AppleScript.
+pub fn applescript_quote(s: &str) -> String {
+    s.replace('\\', "\\\\").replace('"', "\\\"")
+}
+
+#[cfg(target_os = "macos")]
+pub mod mac {
+    use super::*;
+    use pcgx_core::fastwalk::{walk, Item};
+    use std::path::{Path, PathBuf};
+    use std::process::Command;
+    use std::sync::atomic::AtomicBool;
+
+    const LOG_DIR: &str = "/Library/Logs";
+    const LOG_DAYS: i64 = 7;
+    const LOG_EXT: &[&str] = &["log", "ips", "crash", "diag", "gz", "spin", "hang", "panic", "txt"];
+
+    fn home() -> PathBuf {
+        std::env::var_os("HOME").map(PathBuf::from).unwrap_or_default()
+    }
+
+    /// Thư mục chỉ đọc được khi đã bật Full Disk Access.
+    pub fn full_disk_access() -> Option<bool> {
+        for p in ["Library/Safari", "Library/Containers/com.apple.Safari", "Library/Mail"] {
+            let path = home().join(p);
+            if !path.exists() {
+                continue;
+            }
+            return Some(std::fs::read_dir(&path).is_ok());
+        }
+        None
+    }
+
+    pub fn open_fda_settings() -> Result<(), String> {
+        Command::new("/usr/bin/open")
+            .arg("x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles")
+            .status()
+            .map_err(|e| e.to_string())
+            .map(|_| ())
+    }
+
+    pub fn snapshots() -> Vec<String> {
+        match Command::new("/usr/bin/tmutil").args(["listlocalsnapshots", "/"]).output() {
+            Ok(o) => parse_tm_snapshots(&String::from_utf8_lossy(&o.stdout)),
+            Err(_) => vec![],
+        }
+    }
+
+    fn old_log(path: &Path, modified: i64, cutoff: i64) -> bool {
+        let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
+        modified > 0 && modified < cutoff && LOG_EXT.contains(&ext.as_str())
+    }
+
+    /// Nhật ký cũ mà tài khoản thường đọc được. Phần chỉ quản trị mới đọc được không tính vào.
+    pub fn syslog_estimate() -> (u64, u64) {
+        let cancel = AtomicBool::new(false);
+        let cutoff = pcgx_core::fsmeta::now_secs() - LOG_DAYS * 86_400;
+        let (mut size, mut files) = (0u64, 0u64);
+        walk(Path::new(LOG_DIR), &cancel, |item| {
+            if let Item::File { path, size: s, modified } = item {
+                if old_log(&path, modified, cutoff) {
+                    size += s;
+                    files += 1;
+                }
+            }
+        });
+        (size, files)
+    }
+
+    pub fn status() -> SysStatus {
+        let (syslog_size, syslog_files) = syslog_estimate();
+        SysStatus {
+            supported: true,
+            full_disk_access: full_disk_access(),
+            tm_snapshots: snapshots(),
+            syslog_size,
+            syslog_files,
+            ..Default::default()
+        }
+    }
+
+    /// Chạy một lệnh shell cố định với quyền quản trị; macOS hiện hộp thoại hỏi mật khẩu.
+    fn run_as_admin(script: &str, prompt: &str) -> Result<(), String> {
+        let apple = format!(
+            "do shell script \"{}\" with prompt \"{}\" with administrator privileges",
+            applescript_quote(script),
+            applescript_quote(prompt)
+        );
+        let out = Command::new("/usr/bin/osascript").args(["-e", &apple]).output().map_err(|e| e.to_string())?;
+        if out.status.success() {
+            return Ok(());
+        }
+        let err = String::from_utf8_lossy(&out.stderr);
+        if err.contains("-128") {
+            return Err("Anh đã bấm Hủy ở hộp thoại hỏi mật khẩu nên chưa làm gì.".into());
+        }
+        Err(format!("macOS báo lỗi: {}", err.trim()))
+    }
+
+    pub fn clean_syslogs(dry_run: bool) -> SysReport {
+        let mut rep = SysReport { task: "Dọn nhật ký hệ thống".into(), dry_run, ..Default::default() };
+        let (before, files) = syslog_estimate();
+        if dry_run {
+            rep.ok = true;
+            rep.freed = before;
+            rep.message = format!("Chạy thử: lẽ ra sẽ xóa khoảng {files} tệp nhật ký cũ hơn {LOG_DAYS} ngày. Chưa xóa gì.");
+            return rep;
+        }
+        // find không đi theo liên kết; -type f chỉ chọn tệp thường; chỉ các đuôi nhật ký.
+        let exts = LOG_EXT.join("|");
+        let script = format!("/usr/bin/find -E {LOG_DIR} -xdev -type f -mtime +{LOG_DAYS} -iregex '.*\\.({exts})' -delete");
+        match run_as_admin(&script, "PCGX Cleaner cần quyền quản trị để xóa nhật ký hệ thống cũ.") {
+            Ok(()) => {
+                let (after, _) = syslog_estimate();
+                rep.ok = true;
+                rep.freed = before.saturating_sub(after);
+                rep.message = format!("Đã xóa nhật ký hệ thống cũ hơn {LOG_DAYS} ngày.");
+                rep.details.push("Dung lượng tính theo phần app đọc được, có thể thấp hơn thực tế.".into());
+            }
+            Err(e) => rep.message = e,
+        }
+        rep
+    }
+
+    pub fn delete_snapshots(dates: &[String], dry_run: bool) -> SysReport {
+        let mut rep = SysReport { task: "Xóa ảnh chụp cục bộ Time Machine".into(), dry_run, ..Default::default() };
+        let current = snapshots();
+        // Chỉ xóa ảnh chụp đang thật sự có trên máy và có ngày đúng dạng.
+        let chosen: Vec<&String> = dates.iter().filter(|d| valid_tm_date(d) && current.contains(d)).collect();
+        if chosen.is_empty() {
+            rep.message = "Không có ảnh chụp nào khớp để xóa.".into();
+            return rep;
+        }
+        if dry_run {
+            rep.ok = true;
+            rep.message = format!("Chạy thử: lẽ ra sẽ xóa {} ảnh chụp. Chưa xóa gì.", chosen.len());
+            return rep;
+        }
+        let script = chosen
+            .iter()
+            .map(|d| format!("/usr/bin/tmutil deletelocalsnapshots {d}"))
+            .collect::<Vec<_>>()
+            .join("; ");
+        match run_as_admin(&script, "PCGX Cleaner cần quyền quản trị để xóa ảnh chụp cục bộ của Time Machine.") {
+            Ok(()) => {
+                let left = snapshots();
+                let gone = chosen.iter().filter(|d| !left.contains(d)).count();
+                rep.ok = gone > 0;
+                rep.message = format!("Đã xóa {gone} trên {} ảnh chụp.", chosen.len());
+                rep.details.push("macOS giải phóng chỗ của ảnh chụp dần dần, chỗ trống có thể tăng sau vài phút.".into());
+            }
+            Err(e) => rep.message = e,
+        }
+        rep
+    }
 }
 
 #[cfg(windows)]
@@ -162,6 +348,7 @@ pub mod win {
             winold_exists,
             winold_size,
             cleanmgr_available: cleanmgr().is_file(),
+            ..Default::default()
         }
     }
 
@@ -387,6 +574,20 @@ pub mod win {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn tm_snapshot_parsing_and_validation() {
+        let out = "Snapshots for disk /:\ncom.apple.TimeMachine.2026-12-28-101500.local\ncom.apple.os.update-ABC\ncom.apple.TimeMachine.2026-12-28-1015; rm -rf /.local\n";
+        assert_eq!(parse_tm_snapshots(out), vec!["2026-12-28-101500".to_string()]);
+        assert!(valid_tm_date("2026-12-28-101500"));
+        assert!(!valid_tm_date("2026-12-28-10150a"));
+        assert!(!valid_tm_date("2026-12-28-101500 "));
+    }
+
+    #[test]
+    fn applescript_quoting() {
+        assert_eq!(applescript_quote(r#"a"b\c"#), r#"a\"b\\c"#);
+    }
 
     #[test]
     fn percent_from_dism_progress() {

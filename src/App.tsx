@@ -6,6 +6,7 @@ import Analyzer from "./pages/Analyzer";
 import History from "./pages/History";
 import Settings from "./pages/Settings";
 import SystemTasks from "./pages/SystemTasks";
+import MacSystemTasks from "./pages/MacSystemTasks";
 
 export type Page = "overview" | "cleanup" | "analyzer" | "system" | "history" | "settings";
 
@@ -94,7 +95,8 @@ export default function App() {
         )}
         {page === "cleanup" && <Cleanup scan={scan} onScan={startScan} info={info} settings={settings} />}
         {page === "analyzer" && <Analyzer drives={drives} initialTarget={analyzeTarget} />}
-        {page === "system" && <SystemTasks info={info} settings={settings} />}
+        {page === "system" &&
+          (info?.os === "macos" ? <MacSystemTasks settings={settings} /> : <SystemTasks info={info} settings={settings} />)}
         {page === "history" && <History />}
         {page === "settings" && <Settings info={info} settings={settings} onSaved={setSettings} />}
       </main>

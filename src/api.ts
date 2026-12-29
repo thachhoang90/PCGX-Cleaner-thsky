@@ -10,6 +10,7 @@ export interface SystemInfo {
   rules_version: string;
   rules_count: number;
   elevated: boolean;
+  full_disk_access: boolean | null;
 }
 
 export interface DriveInfo {
@@ -276,9 +277,13 @@ export interface SysStatus {
   winold_exists: boolean;
   winold_size: number;
   cleanmgr_available: boolean;
+  full_disk_access: boolean | null;
+  tm_snapshots: string[];
+  syslog_size: number;
+  syslog_files: number;
 }
 
-export type SysTaskId = "wu" | "dism" | "winold";
+export type SysTaskId = "wu" | "dism" | "winold" | "mac_logs" | "tm_snapshots";
 
 export interface SysReport {
   task: string;
@@ -319,7 +324,9 @@ export const api = {
   trash: (paths: string[]) => invoke<TrashReport>("trash_files", { paths }),
   sysStatus: () => invoke<SysStatus>("system_tasks_status"),
   relaunchAsAdmin: () => invoke<void>("relaunch_as_admin"),
-  runSysTask: (task: SysTaskId, ack: boolean) => invoke<SysReport>("run_system_task", { task, ack }),
+  runSysTask: (task: SysTaskId, ack: boolean, dates?: string[]) =>
+    invoke<SysReport>("run_system_task", { task, ack, dates: dates ?? null }),
+  openFullDiskAccess: () => invoke<void>("open_full_disk_access"),
   dismAnalyze: () => invoke<DismAnalysis>("dism_analyze"),
   onSysProgress: (cb: (p: SysProgress) => void): Promise<UnlistenFn> =>
     listen<SysProgress>("systask-progress", (e) => cb(e.payload)),

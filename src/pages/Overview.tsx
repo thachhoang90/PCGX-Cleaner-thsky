@@ -101,8 +101,14 @@ export default function Overview({ drives, scan, info, onScan, onAnalyze, onOpen
 
       {info && !info.elevated && info.os === "windows" && (
         <section className="card notice">
-          Một số mục (tệp tạm hệ thống, bộ đệm Windows Update) cần quyền quản trị mới đọc đủ. Anh có thể bấm chuột phải vào PCGX Cleaner
-          và chọn "Run as administrator" để quét và dọn đủ.
+          Một số mục (tệp tạm hệ thống, bộ đệm Windows Update) cần quyền quản trị mới đọc đủ. Anh vào trang Tác vụ hệ thống và bấm "Mở lại với
+          quyền quản trị" để quét và dọn đủ.
+        </section>
+      )}
+      {info && info.os === "macos" && info.full_disk_access === false && (
+        <section className="card notice">
+          PCGX Cleaner chưa có quyền Full Disk Access nên chưa đọc được cache của Mail, Safari và các app chạy trong sandbox. Anh vào trang Tác vụ
+          hệ thống để xem cách bật.
         </section>
       )}
     </div>

@@ -1,5 +1,5 @@
 {
-  "version": "2026.12.28.3",
+  "version": "2026.12.29.1",
   "os": "macos",
   "rules": [
     {
@@ -41,7 +41,8 @@
       ],
       "level": "safe",
       "description": "Nhật ký và báo cáo lỗi của hệ thống.",
-      "needs_admin": true
+      "needs_admin": true,
+      "clean_disabled": "Nhật ký hệ thống dọn ở trang Tác vụ hệ thống, macOS sẽ hỏi mật khẩu quản trị."
     },
     {
       "id": "mac.xcode.deriveddata",
@@ -95,6 +96,120 @@
       ],
       "level": "danger",
       "description": "Có thể là bản sao lưu duy nhất của điện thoại."
+    },
+    {
+      "id": "mac.vscode.cache",
+      "name": "VS Code (cache)",
+      "group": "app",
+      "paths": [
+        "~/Library/Application Support/Code/Cache",
+        "~/Library/Application Support/Code/Code Cache",
+        "~/Library/Application Support/Code/GPUCache",
+        "~/Library/Application Support/Code/CachedData"
+      ],
+      "level": "safe",
+      "owner_processes": [
+        "code",
+        "electron"
+      ],
+      "uncertain": true,
+      "description": "Bộ đệm của ứng dụng Electron, tự tạo lại khi mở app. Đường dẫn chưa kiểm trên máy Mac thật."
+    },
+    {
+      "id": "mac.slack.cache",
+      "name": "Slack (cache)",
+      "group": "app",
+      "paths": [
+        "~/Library/Application Support/Slack/Cache",
+        "~/Library/Application Support/Slack/Code Cache",
+        "~/Library/Application Support/Slack/GPUCache",
+        "~/Library/Application Support/Slack/CachedData"
+      ],
+      "level": "safe",
+      "owner_processes": [
+        "slack"
+      ],
+      "uncertain": true,
+      "description": "Bộ đệm của ứng dụng Electron, tự tạo lại khi mở app. Đường dẫn chưa kiểm trên máy Mac thật."
+    },
+    {
+      "id": "mac.discord.cache",
+      "name": "Discord (cache)",
+      "group": "app",
+      "paths": [
+        "~/Library/Application Support/discord/Cache",
+        "~/Library/Application Support/discord/Code Cache",
+        "~/Library/Application Support/discord/GPUCache",
+        "~/Library/Application Support/discord/CachedData"
+      ],
+      "level": "safe",
+      "owner_processes": [
+        "discord"
+      ],
+      "uncertain": true,
+      "description": "Bộ đệm của ứng dụng Electron, tự tạo lại khi mở app. Đường dẫn chưa kiểm trên máy Mac thật."
+    },
+    {
+      "id": "mac.claude.cache",
+      "name": "Claude (cache)",
+      "group": "app",
+      "paths": [
+        "~/Library/Application Support/Claude/Cache",
+        "~/Library/Application Support/Claude/Code Cache",
+        "~/Library/Application Support/Claude/GPUCache",
+        "~/Library/Application Support/Claude/CachedData"
+      ],
+      "level": "safe",
+      "owner_processes": [
+        "claude"
+      ],
+      "uncertain": true,
+      "description": "Bộ đệm của ứng dụng Electron, tự tạo lại khi mở app. Đường dẫn chưa kiểm trên máy Mac thật."
+    },
+    {
+      "id": "mac.browser.codecache",
+      "name": "Trình duyệt (Code Cache, GPUCache)",
+      "group": "browser",
+      "paths": [
+        "~/Library/Application Support/Google/Chrome/*/Code Cache",
+        "~/Library/Application Support/Google/Chrome/*/GPUCache",
+        "~/Library/Application Support/Microsoft Edge/*/Code Cache",
+        "~/Library/Application Support/Microsoft Edge/*/GPUCache",
+        "~/Library/Application Support/BraveSoftware/Brave-Browser/*/Code Cache",
+        "~/Library/Application Support/BraveSoftware/Brave-Browser/*/GPUCache"
+      ],
+      "level": "safe",
+      "owner_processes": [
+        "google chrome",
+        "microsoft edge",
+        "brave browser"
+      ],
+      "uncertain": true,
+      "description": "Mã JavaScript và đồ họa đã biên dịch sẵn. Cache chính của trình duyệt nằm trong nhóm Cache người dùng."
+    },
+    {
+      "id": "mac.npm.cache",
+      "name": "npm (cache)",
+      "group": "dev",
+      "paths": [
+        "~/.npm/_cacache"
+      ],
+      "level": "safe",
+      "owner_processes": [
+        "node",
+        "npm"
+      ],
+      "description": "Gói npm đã tải, npm tự tải lại khi cần."
+    },
+    {
+      "id": "mac.xcode.archives",
+      "name": "Xcode Archives",
+      "group": "dev",
+      "paths": [
+        "~/Library/Developer/Xcode/Archives"
+      ],
+      "level": "review",
+      "description": "Bản đóng gói ứng dụng cũ, kèm tệp dSYM để đọc báo cáo lỗi. Chỉ dọn khi không còn cần bản cũ."
     }
   ]
 }

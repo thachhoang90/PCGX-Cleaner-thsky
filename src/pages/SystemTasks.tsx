@@ -7,7 +7,7 @@ interface Props {
   settings: Settings | null;
 }
 
-const CONFIRM: Record<SysTaskId, { title: string; steps: string[] }> = {
+const CONFIRM: Record<"wu" | "dism" | "winold", { title: string; steps: string[] }> = {
   wu: {
     title: "Dọn bộ đệm Windows Update?",
     steps: [
@@ -42,7 +42,7 @@ export default function SystemTasks({ info, settings }: Props) {
   const [running, setRunning] = useState<SysTaskId | null>(null);
   const [progress, setProgress] = useState<SysProgress | null>(null);
   const [results, setResults] = useState<Partial<Record<SysTaskId, SysReport>>>({});
-  const [confirm, setConfirm] = useState<SysTaskId | null>(null);
+  const [confirm, setConfirm] = useState<"wu" | "dism" | "winold" | null>(null);
   const [winoldAck, setWinoldAck] = useState(false);
   const [dism, setDism] = useState<DismAnalysis | null>(null);
   const [dismBusy, setDismBusy] = useState(false);
@@ -74,7 +74,7 @@ export default function SystemTasks({ info, settings }: Props) {
           </div>
         </header>
         <section className="card">
-          <p>Các tác vụ ở trang này chỉ có trên Windows. Phần tương tự cho macOS sẽ làm ở giai đoạn 5.</p>
+          <p>Các tác vụ ở trang này chỉ có trên Windows và macOS.</p>
         </section>
       </div>
     );

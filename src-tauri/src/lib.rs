@@ -35,6 +35,8 @@ struct SystemInfo {
     rules_version: String,
     rules_count: usize,
     elevated: bool,
+    /// macOS: đã bật Full Disk Access chưa. None trên hệ điều hành khác hoặc không xác định được.
+    full_disk_access: Option<bool>,
 }
 
 #[derive(Serialize)]
@@ -67,7 +69,15 @@ fn system_info(app: AppHandle) -> SystemInfo {
         rules_version: rules.version.clone(),
         rules_count: rules.rules.len(),
         elevated: elevation::is_elevated(),
+        full_disk_access: full_disk_access(),
     }
+}
+
+fn full_disk_access() -> Option<bool> {
+    #[cfg(target_os = "macos")]
+    return systask::mac::full_disk_access();
+    #[allow(unreachable_code)]
+    None
 }
 
 #[tauri::command]
@@ -316,8 +326,21 @@ async fn system_tasks_status() -> Result<systask::SysStatus, String> {
             .await
             .map_err(|e| e.to_string());
     }
+    #[cfg(target_os = "macos")]
+    {
+        return tauri::async_runtime::spawn_blocking(systask::mac::status).await.map_err(|e| e.to_string());
+    }
     #[allow(unreachable_code)]
     Ok(systask::SysStatus { elevated: elevation::is_elevated(), ..Default::default() })
+}
+
+/// macOS: mở trang Full Disk Access trong System Settings.
+#[tauri::command]
+fn open_full_disk_access() -> Result<(), String> {
+    #[cfg(target_os = "macos")]
+    return systask::mac::open_fda_settings();
+    #[allow(unreachable_code)]
+    Err("Chỉ có trên macOS.".into())
 }
 
 #[tauri::command]
@@ -366,12 +389,22 @@ fn journal_task(store: &Store, rep: &systask::SysReport, entries: Vec<JournalEnt
 }
 
 #[tauri::command]
-async fn run_system_task(app: AppHandle, state: State<'_, AppState>, task: String, ack: bool) -> Result<systask::SysReport, String> {
-    if !cfg!(windows) {
+async fn run_system_task(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    task: String,
+    ack: bool,
+    dates: Option<Vec<String>>,
+) -> Result<systask::SysReport, String> {
+    if !cfg!(windows) && !cfg!(target_os = "macos") {
         return Err(ONLY_WINDOWS.into());
     }
-    if !elevation::is_elevated() {
+    // Windows: cả app phải chạy với quyền quản trị. macOS: hỏi mật khẩu từng tác vụ.
+    if cfg!(windows) && !elevation::is_elevated() {
         return Err(NEED_ADMIN.into());
+    }
+    if task == "tm_snapshots" && !ack {
+        return Err("Anh cần tích xác nhận trước khi xóa ảnh chụp của Time Machine.".into());
     }
     if task == "winold" && !ack {
         return Err("Anh cần tích xác nhận đã hiểu sẽ không quay về được bản Windows cũ.".into());
@@ -384,6 +417,7 @@ async fn run_system_task(app: AppHandle, state: State<'_, AppState>, task: Strin
         #[cfg(windows)]
         {
             use systask::{win, SysProgress};
+            let _ = &dates;
             let emit = |name: &str, step: &str, percent: Option<f32>| {
                 let _ = app.emit("systask-progress", SysProgress { task: name.into(), step: step.into(), percent });
             };
@@ -409,9 +443,28 @@ async fn run_system_task(app: AppHandle, state: State<'_, AppState>, task: Strin
                 _ => Err("Không có tác vụ này.".into()),
             };
         }
+        #[cfg(target_os = "macos")]
+        {
+            use systask::mac;
+            let dry = settings.dry_run;
+            let _ = &app;
+            return match task.as_str() {
+                "mac_logs" => {
+                    let rep = mac::clean_syslogs(dry);
+                    journal_task(&store, &rep, vec![]);
+                    Ok(rep)
+                }
+                "tm_snapshots" => {
+                    let rep = mac::delete_snapshots(&dates.unwrap_or_default(), dry);
+                    journal_task(&store, &rep, vec![]);
+                    Ok(rep)
+                }
+                _ => Err("Không có tác vụ này.".into()),
+            };
+        }
         #[allow(unreachable_code)]
         {
-            let _ = (app, settings, store, task);
+            let _ = (app, settings, store, task, dates);
             Err(ONLY_WINDOWS.into())
         }
     })
@@ -538,7 +591,8 @@ pub fn run() {
             system_tasks_status,
             relaunch_as_admin,
             run_system_task,
-            dism_analyze
+            dism_analyze,
+            open_full_disk_access
         ])
         .run(tauri::generate_context!())
         .expect("không khởi động được PCGX Cleaner");

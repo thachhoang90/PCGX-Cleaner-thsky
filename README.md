@@ -2,7 +2,17 @@
 
 Ứng dụng dọn dẹp máy tính cho Windows và macOS: quét tệp rác, cache do hệ điều hành và phần mềm sinh ra, phân tích ổ đĩa theo thể loại tệp, và chỉ đề xuất xóa những gì chắc chắn an toàn.
 
-## Trạng thái: bản 0.4 (giai đoạn 4, tác vụ hệ thống của Windows)
+## Trạng thái: bản 0.5 (giai đoạn 5, hoàn thiện bản macOS)
+
+Bản 0.5 thêm cho macOS:
+
+- Trang Tác vụ hệ thống riêng cho Mac. App luôn chạy quyền thường; tác vụ nào cần quyền quản trị thì macOS tự hỏi mật khẩu (osascript "with administrator privileges"), app không thấy và không lưu mật khẩu.
+- Kiểm tra quyền Full Disk Access, nút mở đúng mục Full Disk Access trong System Settings, các bước bật quyền. Trang Tổng quan nhắc khi chưa bật.
+- Dọn nhật ký hệ thống: xóa tệp nhật ký và báo cáo lỗi trong /Library/Logs cũ hơn 7 ngày (chỉ các đuôi log, ips, crash, diag, gz, spin, hang, panic, txt; không đi theo liên kết, không sang ổ khác).
+- Ảnh chụp cục bộ của Time Machine: liệt kê bằng tmutil, chọn từng ảnh chụp để xóa, phải tích xác nhận. Ngày ảnh chụp được kiểm đúng dạng trước khi đưa vào lệnh.
+- Bộ luật macOS thêm 7 luật (16 luật): cache của VS Code, Slack, Discord, Claude, Code Cache và GPUCache của Chrome, Edge, Brave, cache npm, Xcode Archives. Các luật cho app Electron và trình duyệt được đánh dấu chưa kiểm trên máy Mac thật.
+
+Chưa kiểm tra trên máy Mac thật. Lần đầu chuyển tệp vào thùng rác, macOS có thể hỏi cho phép PCGX Cleaner điều khiển Finder; cho phép thì dùng được "Put Back".
 
 Bản 0.4 thêm trang Tác vụ hệ thống (chỉ Windows, cần quyền quản trị):
 
@@ -47,9 +57,9 @@ Mỗi lần có mã mới, GitHub Actions tự đóng gói bộ cài.
 2. Kéo xuống mục Artifacts, tải `PCGX-Cleaner-Windows` hoặc `PCGX-Cleaner-macOS` (cần đăng nhập GitHub).
 3. Giải nén.
 
-Windows: chạy tệp `PCGX Cleaner_0.4.0_x64-setup.exe`. Bản chưa ký số nên Windows SmartScreen sẽ cảnh báo: bấm "More info" rồi "Run anyway". Muốn đọc đủ các thư mục cần quyền quản trị và dùng trang Tác vụ hệ thống, bấm "Mở lại với quyền quản trị" trong app, hoặc bấm chuột phải vào PCGX Cleaner và chọn "Run as administrator".
+Windows: chạy tệp `PCGX Cleaner_0.5.0_x64-setup.exe`. Bản chưa ký số nên Windows SmartScreen sẽ cảnh báo: bấm "More info" rồi "Run anyway". Muốn đọc đủ các thư mục cần quyền quản trị và dùng trang Tác vụ hệ thống, bấm "Mở lại với quyền quản trị" trong app, hoặc bấm chuột phải vào PCGX Cleaner và chọn "Run as administrator".
 
-macOS: mở tệp `.dmg`, kéo PCGX Cleaner vào Applications. Bản chưa ký số nên lần đầu phải bấm chuột phải vào ứng dụng, chọn Open rồi Open. Để quét đủ cache của các ứng dụng sandbox, bật Full Disk Access cho PCGX Cleaner trong System Settings > Privacy & Security.
+macOS: mở tệp `.dmg`, kéo PCGX Cleaner vào Applications. Bản chưa ký số nên lần đầu macOS sẽ chặn: trên macOS 14 trở về trước, bấm chuột phải vào ứng dụng, chọn Open rồi Open; trên macOS 15 trở lên, mở System Settings > Privacy & Security, kéo xuống dưới và bấm "Open Anyway". Nếu macOS báo ứng dụng "bị hỏng", mở Terminal và chạy `xattr -cr "/Applications/PCGX Cleaner.app"` rồi mở lại. Để quét đủ cache của các ứng dụng sandbox, bật Full Disk Access theo hướng dẫn ở trang Tác vụ hệ thống.
 
 ## Cấu trúc mã
 
@@ -98,7 +108,7 @@ Kiểm thử `no_windows_rule_points_into_protected_zone` sẽ báo lỗi nếu 
 | 2 | Xóa an toàn: kiểm tra tệp đang mở, cách ly 7 ngày, lịch sử, hoàn tác, hộp thoại cảnh báo | Xong (0.2) |
 | 3 | Phân tích ổ đĩa nâng cao: duyệt song song, sơ đồ khối, chuyển tệp vào thùng rác, tệp trùng (chưa đọc MFT) | Xong (0.3) |
 | 4 | Tác vụ cần quyền quản trị: Windows Update, DISM, Windows.old, xóa khi khởi động lại | Xong (0.4) |
-| 5 | Hoàn thiện bản macOS | Chưa làm |
+| 5 | Hoàn thiện bản macOS: Full Disk Access, nhật ký hệ thống, ảnh chụp Time Machine, thêm luật | Xong (0.5) |
 | 6 | Cập nhật bộ luật tự động, ký số, hướng dẫn sử dụng | Chưa làm |
 
 ## Giấy phép
