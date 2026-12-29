@@ -44,8 +44,9 @@ jobs:
               target/release/bundle/nsis/*.exe
               target/release/bundle/msi/*.msi
           - label: macOS
-            # macos-latest bị kẹt hàng chờ, macos-14 đã bị GitHub ngừng; dùng macos-15.
-            os: macos-15
+            # Máy Mac chip Apple của GitHub hay hết chỗ (lượt chờ bị hủy). Máy chip Intel vẫn đóng
+            # được bản universal chạy cả hai loại chip.
+            os: macos-15-intel
             rust_targets: aarch64-apple-darwin,x86_64-apple-darwin
             args: "--target universal-apple-darwin"
             artifact: PCGX-Cleaner-macOS
