@@ -21,6 +21,7 @@ mod elevation;
 mod procs;
 mod locks;
 mod startup;
+mod uninstall;
 mod settings;
 mod systask;
 mod rulesupd;
@@ -862,6 +863,84 @@ async fn trash_previews(app: AppHandle, paths: Vec<String>) -> Result<TrashRepor
     Ok(rep)
 }
 
+#[derive(serde::Serialize)]
+struct LaunchResult {
+    launched: bool,
+    message: String,
+    app: Option<pcgx_core::uninstall::InstalledApp>,
+}
+
+#[tauri::command]
+async fn uninstall_list() -> Result<uninstall::AppsList, String> {
+    tauri::async_runtime::spawn_blocking(uninstall::list).await.map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn uninstall_run(app: AppHandle, id: String) -> Result<LaunchResult, String> {
+    if Settings::load(&app).dry_run {
+        let name = uninstall::list().apps.into_iter().find(|a| a.id == id).map(|a| a.name).unwrap_or_default();
+        return Ok(LaunchResult { launched: false, message: format!("Chạy thử: lẽ ra đã mở trình gỡ của {name}. Tắt Chạy thử trong Cài đặt để gỡ thật."), app: None });
+    }
+    let a = tauri::async_runtime::spawn_blocking(move || uninstall::launch(&id)).await.map_err(|e| e.to_string())??;
+    let msg = format!("Đã mở trình gỡ của {}", a.name);
+    journal_simple(&app, "Gỡ phần mềm", msg.clone(), vec![], 0, 0);
+    Ok(LaunchResult { launched: true, message: msg, app: Some(a) })
+}
+
+#[tauri::command]
+async fn uninstall_leftovers(app: AppHandle, id: String) -> Result<uninstall::LeftoverReport, String> {
+    let a = uninstall::launched(&id).ok_or("Chưa mở trình gỡ của phần mềm này trong lần chạy app này.")?;
+    let prot = user_protector(&app);
+    tauri::async_runtime::spawn_blocking(move || uninstall::leftovers(&a, &prot)).await.map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn open_store_apps() -> Result<(), String> {
+    uninstall::open_store_settings()
+}
+
+#[tauri::command]
+async fn trash_leftovers(app: AppHandle, name: String, paths: Vec<String>) -> Result<TrashReport, String> {
+    let prot = user_protector(&app);
+    let dry = Settings::load(&app).dry_run;
+    let (rep, entries) = tauri::async_runtime::spawn_blocking(move || {
+        let mut rep = TrashReport { trashed: 0, trashed_size: 0, refused: vec![] };
+        let mut entries = vec![];
+        for p in paths {
+            let path = PathBuf::from(&p);
+            if !uninstall::was_found(&p) {
+                rep.refused.push(Refused { path: p, reason: "Không nằm trong danh sách phần còn sót app đã tìm.".into() });
+                continue;
+            }
+            if let Err(reason) = pcgx_core::uninstall::leftover_trash_allowed(&path, &prot) {
+                rep.refused.push(Refused { path: p, reason });
+                continue;
+            }
+            let size = locks::diagnose(&p, &prot).size;
+            if dry {
+                rep.trashed += 1;
+                rep.trashed_size += size;
+                continue;
+            }
+            match trash::delete(&path) {
+                Ok(()) => {
+                    rep.trashed += 1;
+                    rep.trashed_size += size;
+                    entries.push(JournalEntry { rule_id: "leftovers".into(), path: p, size, action: Action::Trashed, restored: false, purged: false });
+                }
+                Err(e) => rep.refused.push(Refused { path: p, reason: format!("Không chuyển được: {e}") }),
+            }
+        }
+        (rep, entries)
+    })
+    .await
+    .map_err(|e| e.to_string())?;
+    if !entries.is_empty() {
+        journal_simple(&app, "Phần còn sót sau khi gỡ", format!("{name}: chuyển {} mục vào thùng rác", entries.len()), entries, rep.trashed_size, 0);
+    }
+    Ok(rep)
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -899,6 +978,11 @@ pub fn run() {
             app_of_pid,
             find_previews,
             trash_previews,
+            uninstall_list,
+            uninstall_run,
+            uninstall_leftovers,
+            open_store_apps,
+            trash_leftovers,
             last_analysis,
             run_clean,
             get_settings,

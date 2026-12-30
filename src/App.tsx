@@ -10,11 +10,12 @@ import MacSystemTasks from "./pages/MacSystemTasks";
 import Help from "./pages/Help";
 import Apps from "./pages/Apps";
 import Startup from "./pages/Startup";
+import Uninstall from "./pages/Uninstall";
 import Stubborn from "./pages/Stubborn";
 import { checkRules, dueForAutoCheck } from "./rulesUpdate";
 import { Job, JobContext } from "./jobs";
 
-export type Page = "overview" | "cleanup" | "analyzer" | "apps" | "startup" | "stubborn" | "system" | "history" | "settings" | "help";
+export type Page = "overview" | "cleanup" | "analyzer" | "apps" | "startup" | "uninstall" | "stubborn" | "system" | "history" | "settings" | "help";
 
 const NAV: { key: Page; label: string }[] = [
   { key: "overview", label: "Tổng quan" },
@@ -22,6 +23,7 @@ const NAV: { key: Page; label: string }[] = [
   { key: "analyzer", label: "Phân tích ổ đĩa" },
   { key: "apps", label: "Ứng dụng chạy ngầm" },
   { key: "startup", label: "Khởi động cùng máy" },
+  { key: "uninstall", label: "Gỡ phần mềm" },
   { key: "stubborn", label: "Tệp cứng đầu" },
   { key: "system", label: "Tác vụ hệ thống" },
   { key: "history", label: "Lịch sử và hoàn tác" },
@@ -179,6 +181,11 @@ export default function App() {
           {visited.has("startup") && (
             <div hidden={page !== "startup"}>
               <Startup info={info} settings={settings} active={page === "startup"} />
+            </div>
+          )}
+          {visited.has("uninstall") && (
+            <div hidden={page !== "uninstall"}>
+              <Uninstall info={info} settings={settings} active={page === "uninstall"} />
             </div>
           )}
           {visited.has("stubborn") && (

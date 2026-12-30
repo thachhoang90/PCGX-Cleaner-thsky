@@ -358,6 +358,48 @@ export interface AppAction {
   failed: number;
 }
 
+export interface InstalledApp {
+  id: string;
+  name: string;
+  publisher: string;
+  version: string;
+  install_date: string;
+  size: number;
+  install_location: string;
+  uninstall: string;
+  scope: "user" | "machine" | string;
+  bundle_id: string;
+  system_component: boolean;
+  is_update: boolean;
+  no_remove: boolean;
+}
+
+export interface InstalledList {
+  supported: boolean;
+  apps: InstalledApp[];
+  notes: string[];
+}
+
+export interface LaunchResult {
+  launched: boolean;
+  message: string;
+  app: InstalledApp | null;
+}
+
+export interface Leftover {
+  path: string;
+  size: number;
+  files: number;
+  removable: boolean;
+  reason: string | null;
+}
+
+export interface LeftoverReport {
+  still_installed: boolean;
+  items: Leftover[];
+  registry: string[];
+}
+
 export interface StartupItem {
   id: string;
   name: string;
@@ -429,6 +471,11 @@ export const api = {
   appOfPid: (pid: number) => invoke<AppGroup | null>("app_of_pid", { pid }),
   findPreviews: (dir: string) => invoke<PreviewDir[]>("find_previews", { dir }),
   trashPreviews: (paths: string[]) => invoke<TrashReport>("trash_previews", { paths }),
+  uninstallList: () => invoke<InstalledList>("uninstall_list"),
+  uninstallRun: (id: string) => invoke<LaunchResult>("uninstall_run", { id }),
+  uninstallLeftovers: (id: string) => invoke<LeftoverReport>("uninstall_leftovers", { id }),
+  openStoreApps: () => invoke<void>("open_store_apps"),
+  trashLeftovers: (name: string, paths: string[]) => invoke<TrashReport>("trash_leftovers", { name, paths }),
   killApp: (a: AppGroup) => invoke<AppAction>("kill_app", { key: a.key, name: a.name, procs: a.procs, ack: true }),
   lastAnalysis: (path: string) => invoke<SavedAnalysis | null>("last_analysis", { path }),
   clean: (request: CleanRequest) => invoke<CleanReport>("run_clean", { request }),

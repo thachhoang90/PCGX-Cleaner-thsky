@@ -22,6 +22,7 @@ pub mod rules_update;
 pub mod scan;
 pub mod startup;
 pub mod trash;
+pub mod uninstall;
 
 pub use analyze::{analyze_disk, AnalyzeOptions, DiskReport};
 pub use env::Env;

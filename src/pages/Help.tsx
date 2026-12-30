@@ -77,6 +77,15 @@ export default function Help({ info }: Props) {
       </section>
 
       <section className="card">
+        <h2>Gỡ phần mềm</h2>
+        <ul className="plain stack-sm">
+          <li>Windows: app mở trình gỡ của chính phần mềm, anh làm theo các bước của nó. App không gỡ ngầm.</li>
+          <li>Gỡ xong, app liệt kê thư mục còn sót mang đúng tên phần mềm. Anh bỏ chọn mục muốn giữ, phần còn lại vào thùng rác.</li>
+          <li>Phần còn sót trong Program Files, ProgramData và khóa sổ đăng ký chỉ được liệt kê, app không xóa.</li>
+        </ul>
+      </section>
+
+      <section className="card">
         <h2>Tác vụ hệ thống</h2>
         {mac ? (
           <ul className="plain stack-sm">
