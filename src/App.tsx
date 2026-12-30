@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { api, DriveInfo, ScanProgress, ScanReport, Settings as SettingsT, SystemInfo } from "./api";
 import Overview from "./pages/Overview";
 import Cleanup from "./pages/Cleanup";
@@ -9,6 +9,7 @@ import SystemTasks from "./pages/SystemTasks";
 import MacSystemTasks from "./pages/MacSystemTasks";
 import Help from "./pages/Help";
 import { checkRules, dueForAutoCheck } from "./rulesUpdate";
+import { Job, JobContext } from "./jobs";
 
 export type Page = "overview" | "cleanup" | "analyzer" | "system" | "history" | "settings" | "help";
 
@@ -37,6 +38,39 @@ export default function App() {
   const [scan, setScan] = useState<ScanState>({ report: null, running: false, progress: null, error: null, finishedAt: null });
   const [analyzeTarget, setAnalyzeTarget] = useState<string | null>(null);
   const [settings, setSettings] = useState<SettingsT | null>(null);
+  // Trang đã mở thì giữ nguyên trong bộ nhớ khi chuyển tab, để tác vụ và kết quả không mất.
+  const [visited, setVisited] = useState<Set<Page>>(new Set(["overview"]));
+  const [jobs, setJobs] = useState<Record<string, Job>>({});
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const reportJob = useCallback((key: string, job: Job | null) => {
+    setJobs((all) => {
+      const next = { ...all };
+      if (job) next[key] = job;
+      else delete next[key];
+      return next;
+    });
+  }, []);
+
+  const go = (p: Page) => {
+    const running = [
+      ...Object.values(jobs),
+      ...(scan.running ? [{ label: "Quét nhanh", page: "cleanup" as Page }] : []),
+    ].filter((j) => j.page !== p);
+    setNotice(
+      running.length
+        ? `${running.map((j) => j.label).join(", ")} vẫn đang chạy nền. Anh quay lại tab đó bất cứ lúc nào để xem tiến độ và kết quả.`
+        : null,
+    );
+    setVisited((v) => (v.has(p) ? v : new Set(v).add(p)));
+    setPage(p);
+  };
+
+  useEffect(() => {
+    if (!notice) return;
+    const t = setTimeout(() => setNotice(null), 6000);
+    return () => clearTimeout(t);
+  }, [notice]);
 
   useEffect(() => {
     api.systemInfo().then(setInfo).catch(() => {});
@@ -61,7 +95,7 @@ export default function App() {
 
   const startScan = async () => {
     if (scan.running) return;
-    setPage("cleanup");
+    go("cleanup");
     setScan((s) => ({ ...s, running: true, progress: null, error: null }));
     try {
       const report = await api.quickScan();
@@ -74,7 +108,7 @@ export default function App() {
 
   const openAnalyzer = (mount: string) => {
     setAnalyzeTarget(mount);
-    setPage("analyzer");
+    go("analyzer");
   };
 
   return (
@@ -90,9 +124,12 @@ export default function App() {
             type="button"
             className={`nav-item${page === n.key ? " active" : ""}`}
             aria-current={page === n.key ? "page" : undefined}
-            onClick={() => setPage(n.key)}
+            onClick={() => go(n.key)}
           >
             {n.label}
+            {(Object.values(jobs).some((j) => j.page === n.key) || (n.key === "cleanup" && scan.running)) && (
+              <span className="nav-busy" title="Đang chạy" aria-label="đang chạy" />
+            )}
           </button>
         ))}
         <div className="side-foot">
@@ -104,16 +141,51 @@ export default function App() {
         </div>
       </nav>
       <main className="content">
-        {page === "overview" && (
-          <Overview drives={drives} scan={scan} info={info} onScan={startScan} onAnalyze={openAnalyzer} onOpenCleanup={() => setPage("cleanup")} />
+        {notice && (
+          <div className="bg-notice" role="status">
+            <span>{notice}</span>
+            <button type="button" className="link-btn small" onClick={() => setNotice(null)}>
+              Đóng
+            </button>
+          </div>
         )}
-        {page === "cleanup" && <Cleanup scan={scan} onScan={startScan} info={info} settings={settings} />}
-        {page === "analyzer" && <Analyzer drives={drives} initialTarget={analyzeTarget} />}
-        {page === "system" &&
-          (info?.os === "macos" ? <MacSystemTasks settings={settings} /> : <SystemTasks info={info} settings={settings} />)}
-        {page === "history" && <History />}
-        {page === "settings" && <Settings info={info} settings={settings} onSaved={setSettings} />}
-        {page === "help" && <Help info={info} />}
+        <JobContext.Provider value={reportJob}>
+          {visited.has("overview") && (
+            <div hidden={page !== "overview"}>
+              <Overview drives={drives} scan={scan} info={info} onScan={startScan} onAnalyze={openAnalyzer} onOpenCleanup={() => go("cleanup")} />
+            </div>
+          )}
+          {visited.has("cleanup") && (
+            <div hidden={page !== "cleanup"}>
+              <Cleanup scan={scan} onScan={startScan} info={info} settings={settings} />
+            </div>
+          )}
+          {visited.has("analyzer") && (
+            <div hidden={page !== "analyzer"}>
+              <Analyzer drives={drives} initialTarget={analyzeTarget} />
+            </div>
+          )}
+          {visited.has("system") && (
+            <div hidden={page !== "system"}>
+              {info?.os === "macos" ? <MacSystemTasks settings={settings} /> : <SystemTasks info={info} settings={settings} />}
+            </div>
+          )}
+          {visited.has("history") && (
+            <div hidden={page !== "history"}>
+              <History active={page === "history"} />
+            </div>
+          )}
+          {visited.has("settings") && (
+            <div hidden={page !== "settings"}>
+              <Settings info={info} settings={settings} onSaved={setSettings} />
+            </div>
+          )}
+          {visited.has("help") && (
+            <div hidden={page !== "help"}>
+              <Help info={info} />
+            </div>
+          )}
+        </JobContext.Provider>
       </main>
     </div>
   );

@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { api, QuarantineItem, SessionSummary } from "../api";
 import { bytes, date, dateTime, num } from "../format";
 
-export default function History() {
+export default function History({ active }: { active: boolean }) {
   const [sessions, setSessions] = useState<SessionSummary[]>([]);
   const [items, setItems] = useState<QuarantineItem[]>([]);
   const [message, setMessage] = useState<string | null>(null);
@@ -12,7 +12,10 @@ export default function History() {
     api.history().then(setSessions).catch((e) => setMessage(String(e)));
     api.quarantine().then(setItems).catch(() => {});
   };
-  useEffect(load, []);
+  // Trang được giữ khi chuyển tab, nên nạp lại mỗi lần anh mở lại để thấy lần dọn mới nhất.
+  useEffect(() => {
+    if (active) load();
+  }, [active]);
 
   const restore = async (sessionId: string, indexes: number[]) => {
     setBusy(true);

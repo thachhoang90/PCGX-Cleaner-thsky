@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, Settings, SysReport, SysStatus, SysTaskId } from "../api";
 import { bytes, num } from "../format";
+import { useJobReporter } from "../jobs";
 
 interface Props {
   settings: Settings | null;
@@ -36,6 +37,7 @@ export default function MacSystemTasks({ settings }: Props) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [running, setRunning] = useState<SysTaskId | null>(null);
+  const reportJob = useJobReporter();
   const [results, setResults] = useState<Partial<Record<SysTaskId, SysReport>>>({});
   const [confirm, setConfirm] = useState<SysTaskId | null>(null);
   const [picked, setPicked] = useState<Set<string>>(new Set());
@@ -60,6 +62,7 @@ export default function MacSystemTasks({ settings }: Props) {
   const run = async (task: SysTaskId) => {
     setConfirm(null);
     setRunning(task);
+    reportJob("system", { label: "Tác vụ hệ thống", page: "system" });
     setError(null);
     try {
       const r = await api.runSysTask(task, task === "tm_snapshots" ? tmAck : false, task === "tm_snapshots" ? [...picked] : undefined);
@@ -70,6 +73,7 @@ export default function MacSystemTasks({ settings }: Props) {
       setError(String(e));
     } finally {
       setRunning(null);
+      reportJob("system", null);
     }
   };
 

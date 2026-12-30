@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api, DupProgress, DupReport } from "../api";
 import { bytes, date, num } from "../format";
 import TrashDialog, { TrashItem } from "./TrashDialog";
+import { useJobReporter } from "../jobs";
 
 const STAGE: Record<DupProgress["stage"], string> = {
   liet_ke: "Đang liệt kê tệp",
@@ -17,6 +18,7 @@ export default function Duplicates({ target }: { target: string | null }) {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [dialog, setDialog] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const reportJob = useJobReporter();
 
   useEffect(() => {
     const un = api.onDupesProgress(setProgress);
@@ -28,6 +30,7 @@ export default function Duplicates({ target }: { target: string | null }) {
   const start = async () => {
     if (!target) return;
     setRunning(true);
+    reportJob("dupes", { label: `Tìm tệp trùng trên ${target}`, page: "analyzer" });
     setMessage(null);
     setSelected(new Set());
     try {
@@ -37,6 +40,7 @@ export default function Duplicates({ target }: { target: string | null }) {
     } finally {
       setRunning(false);
       setProgress(null);
+      reportJob("dupes", null);
     }
   };
 

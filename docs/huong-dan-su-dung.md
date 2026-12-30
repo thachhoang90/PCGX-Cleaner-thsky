@@ -2,7 +2,7 @@
 
 PCGX Cleaner dọn tệp rác, cache do hệ điều hành và phần mềm sinh ra, và cho xem tệp nào đang chiếm chỗ. App chỉ đề xuất xóa những gì nằm trong bộ luật đã biết, và không bao giờ đụng vào vùng cấm.
 
-Bản này dùng cho PCGX Cleaner 0.6 trên Windows 10, 11 và macOS.
+Bản này dùng cho PCGX Cleaner 1.1 trên Windows 10, 11 và macOS.
 
 ## 1. Cài đặt
 
@@ -35,7 +35,7 @@ Bản này dùng cho PCGX Cleaner 0.6 trên Windows 10, 11 và macOS.
 
 1. Vào Cài đặt, bật Chạy thử. Ở chế độ này app chỉ ghi lại những gì nó định làm, không xóa gì.
 2. Ở Tổng quan, bấm Quét nhanh. Quét chỉ đọc.
-3. Sang Dọn rác. Mỗi nhóm có nhãn mức, dung lượng và số tệp. Nhóm An toàn được chọn sẵn.
+3. Sang Dọn rác. Mỗi nhóm có nhãn mức, dung lượng, số tệp và vị trí trên máy ngay dưới tên. Bấm một đoạn của đường dẫn để mở thư mục đó; bấm tên nhóm để xem mọi thư mục và các tệp lớn nhất. Nhóm An toàn được chọn sẵn.
 4. Bấm Dọn, đọc hộp thoại xác nhận, bấm đồng ý.
 5. Mở Lịch sử và hoàn tác để xem lần chạy thử. Thấy ổn thì tắt Chạy thử và dọn thật.
 
@@ -73,6 +73,8 @@ Vùng cấm thắng mọi luật, kể cả bộ luật tải về:
 ## 7. Phân tích ổ đĩa
 
 - Chọn ổ, bấm Phân tích. Phần này chỉ đọc. Ổ hệ thống có thể mất vài phút.
+- Kết quả được lưu kèm ngày giờ. Lần sau mở lại là thấy ngay; bấm Phân tích lại khi muốn số liệu mới.
+- Trong lúc phân tích, anh chuyển sang tab khác được. Tác vụ vẫn chạy nền, tab đang chạy có chấm xanh ở thanh bên.
 - Thanh màu và bảng thống kê chia theo 9 thể loại tệp.
 - Sơ đồ khối: ô càng to, thư mục càng nặng. Bấm ô để đi sâu (tối đa 4 tầng), bấm thanh đường dẫn để quay lại, bấm ô tệp để mở thư mục chứa.
 - Tệp lớn nhất: tích chọn rồi chuyển vào thùng rác. Tệp vùng cấm không chọn được. Lấy lại trong Recycle Bin hoặc Trash cho tới khi anh dọn thùng rác. Trên Mac, lần đầu macOS có thể hỏi cho phép điều khiển Finder.

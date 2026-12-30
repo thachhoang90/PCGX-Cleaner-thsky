@@ -3,6 +3,8 @@ import { api, CleanProgress, CleanReport, CleanRequest, GroupResult, Level, Sett
 import type { ScanState } from "../App";
 import { LevelBadge } from "../components/Badge";
 import CleanDialog from "../components/CleanDialog";
+import PathCrumbs, { relativeTo } from "../components/PathCrumbs";
+import { useJobReporter } from "../jobs";
 import { bytes, date, num } from "../format";
 
 const GROUP_LABEL: Record<string, string> = {
@@ -37,6 +39,7 @@ export default function Cleanup({ scan, onScan, info, settings }: Props) {
   const [cleanProgress, setCleanProgress] = useState<CleanProgress | null>(null);
   const [result, setResult] = useState<CleanReport | null>(null);
   const [cleanError, setCleanError] = useState<string | null>(null);
+  const reportJob = useJobReporter();
 
   useEffect(() => {
     setChoice(new Map());
@@ -64,6 +67,7 @@ export default function Cleanup({ scan, onScan, info, settings }: Props) {
   const runClean = async (req: CleanRequest) => {
     setDialog(false);
     setCleaning(true);
+    reportJob("clean", { label: "Dọn rác", page: "cleanup" });
     setCleanError(null);
     setResult(null);
     try {
@@ -74,6 +78,7 @@ export default function Cleanup({ scan, onScan, info, settings }: Props) {
       setCleanError(String(e));
     } finally {
       setCleaning(false);
+      reportJob("clean", null);
       setCleanProgress(null);
     }
   };
@@ -275,13 +280,19 @@ function GroupRow({
           <input type="checkbox" aria-label={`Chọn ${g.name}`} checked={checked} disabled={!canSelect} onChange={onToggle} />
         </td>
         <th scope="row" className="row-head">
-          <button type="button" className="link-btn strong" aria-expanded={open} onClick={onOpen}>
-            {g.name}
+          <button type="button" className="link-btn strong expander" aria-expanded={open} onClick={onOpen}>
+            <span className="chev" aria-hidden="true">{open ? "▾" : "▸"}</span> {g.name}
           </button>
           {g.needs_admin && <span className="tag">Admin</span>}
           {g.uncertain && <span className="tag tag-warn">Cần kiểm chứng</span>}
+          {g.paths.length > 0 && (
+            <div className="sub location">
+              <PathCrumbs path={g.paths[0]} compact />
+              {g.paths.length > 1 && <span className="muted"> và {num(g.paths.length - 1)} thư mục khác</span>}
+            </div>
+          )}
           {g.owner_running.length > 0 && <div className="sub warn-text">{g.owner_running.join(", ")} đang chạy</div>}
-          {g.clean_disabled && <div className="sub">Chưa dọn được ở bản này</div>}
+          {g.clean_disabled && <div className="sub">{g.clean_disabled}</div>}
           {g.base_level === "danger" && !canSelect && !g.clean_disabled && <div className="sub">Bật chế độ chuyên gia trong Cài đặt để chọn</div>}
         </th>
         <td className="muted">{g.description}</td>
@@ -305,12 +316,14 @@ function GroupRow({
               ))}
               <div className="detail-cols">
                 <div>
-                  <h3>Thư mục</h3>
+                  <h3>Vị trí trên máy ({num(g.paths.length)} thư mục)</h3>
+                  <p className="muted small">Bấm vào một đoạn để mở đúng thư mục đó trong {navigator.userAgent.includes("Mac") ? "Finder" : "Explorer"}.</p>
                   {g.paths.map((p) => (
                     <div key={p} className="path-line">
-                      <code>{p}</code>
-                      <button type="button" className="link-btn small" onClick={() => api.reveal(p).catch(() => {})}>
-                        Mở
+                      <span className="folder-ico" aria-hidden="true">▣</span>
+                      <PathCrumbs path={p} />
+                      <button type="button" className="btn btn-sm" onClick={() => api.openDir(p).catch(() => {})}>
+                        Mở thư mục
                       </button>
                     </div>
                   ))}
@@ -329,13 +342,35 @@ function GroupRow({
               {g.top_files.length > 0 && (
                 <>
                   <h3>Tệp lớn nhất trong nhóm</h3>
-                  <ul className="plain files">
-                    {g.top_files.map((f) => (
-                      <li key={f.path}>
-                        <code>{f.path}</code> <span className="muted">{bytes(f.size)}, {date(f.modified)}</span>
-                      </li>
-                    ))}
-                  </ul>
+                  <table className="file-table">
+                    <thead>
+                      <tr>
+                        <th scope="col">Tệp (tính từ thư mục của mục)</th>
+                        <th scope="col" className="right">Dung lượng</th>
+                        <th scope="col">Sửa lần cuối</th>
+                        <th scope="col" />
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {g.top_files.map((f) => {
+                        const root = g.paths.find((p) => f.path.toLowerCase().startsWith(p.toLowerCase())) ?? "";
+                        return (
+                          <tr key={f.path}>
+                            <td className="break" title={f.path}>
+                              <code>{root ? relativeTo(root, f.path) : f.path}</code>
+                            </td>
+                            <td className="right nowrap">{bytes(f.size)}</td>
+                            <td className="muted nowrap">{date(f.modified)}</td>
+                            <td>
+                              <button type="button" className="link-btn small" onClick={() => api.reveal(f.path).catch(() => {})}>
+                                Mở vị trí
+                              </button>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
                 </>
               )}
             </div>

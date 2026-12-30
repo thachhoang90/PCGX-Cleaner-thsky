@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, DismAnalysis, Settings, SysProgress, SysReport, SysStatus, SysTaskId, SystemInfo } from "../api";
 import { bytes, num } from "../format";
+import { useJobReporter } from "../jobs";
 
 interface Props {
   info: SystemInfo | null;
@@ -40,6 +41,7 @@ export default function SystemTasks({ info, settings }: Props) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [running, setRunning] = useState<SysTaskId | null>(null);
+  const reportJob = useJobReporter();
   const [progress, setProgress] = useState<SysProgress | null>(null);
   const [results, setResults] = useState<Partial<Record<SysTaskId, SysReport>>>({});
   const [confirm, setConfirm] = useState<"wu" | "dism" | "winold" | null>(null);
@@ -95,6 +97,7 @@ export default function SystemTasks({ info, settings }: Props) {
   const run = async (task: SysTaskId) => {
     setConfirm(null);
     setRunning(task);
+    reportJob("system", { label: "Tác vụ hệ thống", page: "system" });
     setProgress(null);
     setError(null);
     try {
@@ -105,6 +108,7 @@ export default function SystemTasks({ info, settings }: Props) {
       setError(String(e));
     } finally {
       setRunning(null);
+      reportJob("system", null);
       setProgress(null);
     }
   };

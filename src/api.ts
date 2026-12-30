@@ -317,6 +317,12 @@ export interface DismAnalysis {
   recommended: boolean | null;
 }
 
+export interface SavedAnalysis {
+  path: string;
+  analyzed_at: number;
+  report: DiskReport;
+}
+
 export const api = {
   systemInfo: () => invoke<SystemInfo>("system_info"),
   rules: () => invoke<RuleSet>("get_rules"),
@@ -325,6 +331,8 @@ export const api = {
   analyze: (path: string) => invoke<DiskReport>("run_analyze", { path }),
   cancel: () => invoke<void>("cancel_job"),
   reveal: (path: string) => invoke<void>("reveal_path", { path }),
+  openDir: (path: string) => invoke<void>("open_dir", { path }),
+  lastAnalysis: (path: string) => invoke<SavedAnalysis | null>("last_analysis", { path }),
   clean: (request: CleanRequest) => invoke<CleanReport>("run_clean", { request }),
   settings: () => invoke<Settings>("get_settings"),
   saveSettings: (settings: Settings) => invoke<Settings>("save_settings", { settings }),

@@ -2,9 +2,15 @@
 
 Ứng dụng dọn dẹp máy tính cho Windows và macOS: quét tệp rác, cache do hệ điều hành và phần mềm sinh ra, phân tích ổ đĩa theo thể loại tệp, và chỉ đề xuất xóa những gì chắc chắn an toàn.
 
-## Trạng thái: bản 0.6 (giai đoạn 6, hoàn thiện)
+## Trạng thái: bản 1.1.0
 
 Hướng dẫn sử dụng đầy đủ: [docs/huong-dan-su-dung.md](docs/huong-dan-su-dung.md).
+
+Bản 1.1.0 (sau lần chạy thử đầu tiên trên máy thật):
+
+- Dọn rác hiện vị trí của từng mục ngay dưới tên: đường dẫn chia thành từng đoạn, bấm đoạn nào thì mở đúng thư mục đó. Bấm tên mục để xem mọi thư mục của mục và bảng tệp lớn nhất, mỗi tệp có nút mở vị trí.
+- Chuyển tab không còn làm mất tác vụ: các trang đã mở được giữ lại, quét, phân tích, tìm tệp trùng, dọn và tác vụ hệ thống tiếp tục chạy nền. Thanh bên có chấm xanh ở tab đang chạy, và khi chuyển tab app nhắc tác vụ nào vẫn đang chạy.
+- Phân tích ổ đĩa lưu kết quả kèm ngày giờ cho từng ổ. Mở lại app là thấy ngay kết quả lần trước; chỉ phân tích mới khi bấm Phân tích lại. Tệp đã xóa sau lần phân tích được bỏ khỏi danh sách tệp lớn.
 
 Bản 0.6 thêm:
 
@@ -66,7 +72,7 @@ Mỗi lần có mã mới, GitHub Actions tự đóng gói bộ cài.
 2. Kéo xuống mục Artifacts, tải `PCGX-Cleaner-Windows` hoặc `PCGX-Cleaner-macOS` (cần đăng nhập GitHub).
 3. Giải nén.
 
-Windows: chạy tệp `PCGX Cleaner_0.6.0_x64-setup.exe`. Bản chưa ký số nên Windows SmartScreen sẽ cảnh báo: bấm "More info" rồi "Run anyway". Muốn đọc đủ các thư mục cần quyền quản trị và dùng trang Tác vụ hệ thống, bấm "Mở lại với quyền quản trị" trong app, hoặc bấm chuột phải vào PCGX Cleaner và chọn "Run as administrator".
+Windows: chạy tệp `PCGX Cleaner_1.1.0_x64-setup.exe`. Bản chưa ký số nên Windows SmartScreen sẽ cảnh báo: bấm "More info" rồi "Run anyway". Muốn đọc đủ các thư mục cần quyền quản trị và dùng trang Tác vụ hệ thống, bấm "Mở lại với quyền quản trị" trong app, hoặc bấm chuột phải vào PCGX Cleaner và chọn "Run as administrator".
 
 macOS: mở tệp `.dmg`, kéo PCGX Cleaner vào Applications. Bản chưa ký số nên lần đầu macOS sẽ chặn: trên macOS 14 trở về trước, bấm chuột phải vào ứng dụng, chọn Open rồi Open; trên macOS 15 trở lên, mở System Settings > Privacy & Security, kéo xuống dưới và bấm "Open Anyway". Nếu macOS báo ứng dụng "bị hỏng", mở Terminal và chạy `xattr -cr "/Applications/PCGX Cleaner.app"` rồi mở lại. Để quét đủ cache của các ứng dụng sandbox, bật Full Disk Access theo hướng dẫn ở trang Tác vụ hệ thống.
 

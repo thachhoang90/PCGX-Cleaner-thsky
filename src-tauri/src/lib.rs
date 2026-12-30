@@ -193,13 +193,61 @@ async fn run_analyze(app: AppHandle, state: State<'_, AppState>, path: String) -
         let env = Env::from_system();
         let prot = Protector::builtin(&env).with_keep(&settings.keep_dirs);
         let rules = rulesupd::current(&app);
-        analyze_disk(&root, &rules, &env, &prot, &AnalyzeOptions::default(), &cancel, |p| {
+        let rep = analyze_disk(&root, &rules, &env, &prot, &AnalyzeOptions::default(), &cancel, |p| {
             let _ = app.emit("analyze-progress", &p);
-        })
+        });
+        // Lưu kết quả đủ để lần sau mở lại không phải phân tích lại.
+        if !rep.cancelled {
+            save_analysis(&app, &path, &rep);
+        }
+        rep
     })
     .await;
     busy.store(false, Ordering::SeqCst);
     res.map_err(|e| format!("Phân tích bị lỗi: {e}"))
+}
+
+fn analysis_file(app: &AppHandle, path: &str) -> Option<PathBuf> {
+    let key: String = path
+        .chars()
+        .map(|c| if c.is_ascii_alphanumeric() { c.to_ascii_lowercase() } else { '_' })
+        .collect();
+    let key = if key.trim_matches('_').is_empty() { "root".to_string() } else { key };
+    app.path().app_local_data_dir().ok().map(|d| d.join("analysis").join(format!("{key}.json")))
+}
+
+fn save_analysis(app: &AppHandle, path: &str, rep: &DiskReport) {
+    let Some(file) = analysis_file(app, path) else { return };
+    if let Some(dir) = file.parent() {
+        let _ = std::fs::create_dir_all(dir);
+    }
+    let doc = serde_json::json!({ "path": path, "analyzed_at": pcgx_core::fsmeta::now_secs(), "report": rep });
+    if let Ok(bytes) = serde_json::to_vec(&doc) {
+        // Ghi ra tệp tạm rồi đổi tên, để không bao giờ để lại tệp ghi dở.
+        let tmp = file.with_extension("json.tmp");
+        if std::fs::write(&tmp, bytes).is_ok() {
+            let _ = std::fs::rename(&tmp, &file);
+        }
+    }
+}
+
+/// Kết quả phân tích lần trước của một ổ hoặc thư mục, nếu có. Bỏ khỏi danh sách tệp lớn
+/// những tệp đã không còn (đã xóa hay chuyển vào thùng rác sau lần phân tích).
+#[tauri::command]
+async fn last_analysis(app: AppHandle, path: String) -> Result<Option<serde_json::Value>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let file = analysis_file(&app, &path)?;
+        let mut doc: serde_json::Value = serde_json::from_slice(&std::fs::read(file).ok()?).ok()?;
+        if doc.get("path").and_then(|p| p.as_str()) != Some(path.as_str()) {
+            return None;
+        }
+        if let Some(files) = doc.pointer_mut("/report/top_files").and_then(|f| f.as_array_mut()) {
+            files.retain(|f| f.get("path").and_then(|p| p.as_str()).map(|p| std::fs::symlink_metadata(p).is_ok()).unwrap_or(false));
+        }
+        Some(doc)
+    })
+    .await
+    .map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -570,6 +618,17 @@ fn reveal_path(path: String) -> Result<(), String> {
     tauri_plugin_opener::reveal_item_in_dir(&p).map_err(|e| e.to_string())
 }
 
+/// Mở một thư mục trong Explorer hoặc Finder. Chỉ nhận thư mục có thật, không mở hay chạy tệp.
+#[tauri::command]
+fn open_dir(path: String) -> Result<(), String> {
+    let p = PathBuf::from(&path);
+    let md = std::fs::symlink_metadata(&p).map_err(|_| "Thư mục không còn tồn tại.".to_string())?;
+    if !md.is_dir() {
+        return Err("Đây không phải thư mục.".into());
+    }
+    tauri_plugin_opener::open_path(&p, None::<&str>).map_err(|e| e.to_string())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -595,6 +654,8 @@ pub fn run() {
             run_analyze,
             cancel_job,
             reveal_path,
+            open_dir,
+            last_analysis,
             run_clean,
             get_settings,
             save_settings,

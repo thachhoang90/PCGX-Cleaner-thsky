@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
 import { AnalyzeProgress, api, DiskReport, DriveInfo } from "../api";
+import { useJobReporter } from "../jobs";
 import { SafetyBadge } from "../components/Badge";
 import Treemap from "../components/Treemap";
 import Duplicates from "../components/Duplicates";
 import TrashDialog from "../components/TrashDialog";
-import { bytes, date, num, pct } from "../format";
+import { bytes, date, dateTime, num, pct } from "../format";
 
 const COLORS: Record<string, string> = {
   image: "#F59E0B",
@@ -25,8 +26,22 @@ interface Props {
 
 export default function Analyzer({ drives, initialTarget }: Props) {
   const [target, setTarget] = useState<string | null>(initialTarget ?? drives[0]?.mount ?? null);
-  const [report, setReport] = useState<DiskReport | null>(null);
-  const [running, setRunning] = useState(false);
+  // Kết quả theo từng ổ, kèm thời điểm phân tích. Lấy từ bộ nhớ, rồi từ kết quả đã lưu.
+  const [results, setResults] = useState<Record<string, { report: DiskReport; at: number; saved: boolean }>>({});
+  const [loaded, setLoaded] = useState<Set<string>>(new Set());
+  const [runningTarget, setRunningTarget] = useState<string | null>(null);
+  const running = runningTarget !== null;
+  const reportJob = useJobReporter();
+  const current = target ? results[target] : undefined;
+  const report = current?.report ?? null;
+  const setReport = (fn: (r: DiskReport | null) => DiskReport | null) => {
+    if (!target) return;
+    setResults((all) => {
+      const cur = all[target];
+      const next = fn(cur?.report ?? null);
+      return next && cur ? { ...all, [target]: { ...cur, report: next } } : all;
+    });
+  };
   const [progress, setProgress] = useState<AnalyzeProgress | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
@@ -40,6 +55,28 @@ export default function Analyzer({ drives, initialTarget }: Props) {
   }, [drives, target]);
 
   useEffect(() => {
+    setPicked(new Set());
+    setTrashMsg(null);
+  }, [target]);
+
+  // Bấm "Phân tích" một ổ ở Tổng quan thì chuyển sang ổ đó.
+  useEffect(() => {
+    if (initialTarget) setTarget(initialTarget);
+  }, [initialTarget]);
+
+  // Mở ổ lần đầu thì nạp kết quả lần phân tích trước, nếu có.
+  useEffect(() => {
+    if (!target || loaded.has(target)) return;
+    setLoaded((l) => new Set(l).add(target));
+    api
+      .lastAnalysis(target)
+      .then((saved) => {
+        if (saved) setResults((all) => (all[target] ? all : { ...all, [target]: { report: saved.report, at: saved.analyzed_at, saved: true } }));
+      })
+      .catch(() => {});
+  }, [target, loaded]);
+
+  useEffect(() => {
     const un = api.onAnalyzeProgress(setProgress);
     return () => {
       un.then((f) => f());
@@ -50,17 +87,21 @@ export default function Analyzer({ drives, initialTarget }: Props) {
 
   const start = async () => {
     if (!target || running) return;
-    setRunning(true);
+    const t = target;
+    setRunningTarget(t);
+    reportJob("analyze", { label: `Phân tích ổ ${t}`, page: "analyzer" });
     setError(null);
     setProgress(null);
     setPicked(new Set());
     setTrashMsg(null);
     try {
-      setReport(await api.analyze(target));
+      const rep = await api.analyze(t);
+      setResults((all) => ({ ...all, [t]: { report: rep, at: Math.floor(Date.now() / 1000), saved: !rep.cancelled } }));
     } catch (e) {
       setError(String(e));
     } finally {
-      setRunning(false);
+      setRunningTarget(null);
+      reportJob("analyze", null);
     }
   };
 
@@ -124,17 +165,26 @@ export default function Analyzer({ drives, initialTarget }: Props) {
             )}
           </span>
           <div className="row-gap">
-            {running && (
+            {running && runningTarget === target && (
               <button type="button" className="btn" onClick={() => api.cancel()}>
                 Dừng
               </button>
             )}
             <button type="button" className="btn btn-primary" onClick={start} disabled={!target || running}>
-              {running ? "Đang phân tích..." : report ? "Phân tích lại" : "Bắt đầu phân tích"}
+              {running && runningTarget === target ? "Đang phân tích..." : report ? "Phân tích lại" : "Bắt đầu phân tích"}
             </button>
           </div>
         </div>
-        {running && (
+        {current && !(running && runningTarget === target) && (
+          <p className="muted small analyzed-at">
+            Kết quả phân tích lúc <strong>{dateTime(current.at)}</strong>
+            {current.saved ? ", đã lưu lại." : "."} Muốn số liệu mới thì bấm Phân tích lại.
+          </p>
+        )}
+        {running && runningTarget !== target && (
+          <p className="muted small">Đang phân tích ổ {runningTarget}. Chờ xong rồi mới phân tích được ổ khác.</p>
+        )}
+        {running && runningTarget === target && (
           <p className="muted small">
             Đã đọc {num(progress?.files ?? 0)} tệp, {bytes(progress?.size ?? 0)}. Ổ hệ thống có thể mất vài phút.
             {progress?.current && (
