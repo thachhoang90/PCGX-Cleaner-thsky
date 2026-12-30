@@ -59,6 +59,15 @@ export default function Help({ info }: Props) {
       </section>
 
       <section className="card">
+        <h2>Ứng dụng chạy ngầm</h2>
+        <ul className="plain stack-sm">
+          <li>Đóng giống bấm nút thoát của ứng dụng: ứng dụng tự hỏi lưu nếu có việc dở. Sau 5 giây app kiểm tra lại.</li>
+          <li>Buộc tắt chỉ dùng khi ứng dụng không đóng được: tắt ngay, mất dữ liệu chưa lưu, không hoàn tác được.</li>
+          <li>Tiến trình của hệ điều hành, phần mềm bảo mật và trình điều khiển phần cứng được khóa, không đóng được ở đây.</li>
+        </ul>
+      </section>
+
+      <section className="card">
         <h2>Tác vụ hệ thống</h2>
         {mac ? (
           <ul className="plain stack-sm">

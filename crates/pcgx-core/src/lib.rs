@@ -14,6 +14,7 @@ pub mod fastwalk;
 pub mod fsmeta;
 pub mod history;
 pub mod model;
+pub mod procs;
 pub mod protect;
 pub mod rules;
 pub mod rules_update;

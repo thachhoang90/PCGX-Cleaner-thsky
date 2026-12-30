@@ -148,11 +148,19 @@ export default function History({ active }: { active: boolean }) {
                       {s.task && s.note && <div className="muted small wrap">{s.note}</div>}
                       {s.reboot_count > 0 && <div className="muted small">Hẹn xóa khi khởi động lại {num(s.reboot_count)} tệp</div>}
                     </th>
-                    <td className="right">{bytes(s.deleted_size)}</td>
-                    <td className="right">{bytes(s.quarantined_size)}</td>
-                    <td className="right strong">{bytes(s.in_quarantine_size)}</td>
-                    <td className="right">{bytes(s.trashed_size)}</td>
-                    <td className="right">{num(s.skipped_count)} tệp</td>
+                    {s.task && !s.deleted_size && !s.quarantined_size && !s.trashed_size && !s.skipped_count && !s.reboot_count ? (
+                      <td colSpan={5} className="muted small">
+                        Không xóa tệp nào
+                      </td>
+                    ) : (
+                      <>
+                        <td className="right">{bytes(s.deleted_size)}</td>
+                        <td className="right">{bytes(s.quarantined_size)}</td>
+                        <td className="right strong">{bytes(s.in_quarantine_size)}</td>
+                        <td className="right">{bytes(s.trashed_size)}</td>
+                        <td className="right">{num(s.skipped_count)} tệp</td>
+                      </>
+                    )}
                     <td>
                       {s.in_quarantine_count > 0 && (
                         <button type="button" className="btn btn-sm" disabled={busy} onClick={() => restore(s.id, [])}>

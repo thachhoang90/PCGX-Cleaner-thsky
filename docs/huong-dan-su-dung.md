@@ -2,7 +2,7 @@
 
 PCGX Cleaner dọn tệp rác, cache do hệ điều hành và phần mềm sinh ra, và cho xem tệp nào đang chiếm chỗ. App chỉ đề xuất xóa những gì nằm trong bộ luật đã biết, và không bao giờ đụng vào vùng cấm.
 
-Bản này dùng cho PCGX Cleaner 1.1 trên Windows 10, 11 và macOS.
+Bản này dùng cho PCGX Cleaner 1.2 trên Windows 10, 11 và macOS.
 
 ## 1. Cài đặt
 
@@ -26,6 +26,7 @@ Bản này dùng cho PCGX Cleaner 1.1 trên Windows 10, 11 và macOS.
 | Tổng quan | Xem dung lượng các ổ, bấm Quét nhanh |
 | Dọn rác | Xem rác theo nhóm và mức an toàn, chọn rồi dọn |
 | Phân tích ổ đĩa | Xem tệp nào chiếm chỗ: thể loại, sơ đồ khối, tệp lớn nhất, tệp trùng |
+| Ứng dụng chạy ngầm | Xem ứng dụng đang chạy, đóng hoặc buộc tắt ứng dụng không cần |
 | Tác vụ hệ thống | Việc cần quyền quản trị: Windows Update, DISM, Windows.old (Windows); nhật ký hệ thống, Time Machine, Full Disk Access (Mac) |
 | Lịch sử và hoàn tác | Xem từng lần dọn, khôi phục tệp đang cách ly |
 | Cài đặt | Cách xóa, số ngày cách ly, Chạy thử, chế độ chuyên gia, thư mục muốn giữ, bộ luật |
@@ -80,7 +81,16 @@ Vùng cấm thắng mọi luật, kể cả bộ luật tải về:
 - Tệp lớn nhất: tích chọn rồi chuyển vào thùng rác. Tệp vùng cấm không chọn được. Lấy lại trong Recycle Bin hoặc Trash cho tới khi anh dọn thùng rác. Trên Mac, lần đầu macOS có thể hỏi cho phép điều khiển Finder.
 - Tệp trùng: chọn kích thước tối thiểu, bấm Tìm tệp trùng. App so kích thước, rồi 64 KB đầu và cuối, rồi toàn bộ nội dung bằng mã băm BLAKE3. Mỗi nhóm luôn phải giữ lại ít nhất một bản.
 
-## 8. Tác vụ hệ thống
+## 8. Ứng dụng chạy ngầm
+
+- Ba nhóm: Chạy ngầm (không có cửa sổ, thường ở khay hệ thống hoặc thanh menu), Đang mở cửa sổ (Mac: Có giao diện), Được bảo vệ (chỉ xem).
+- Đóng: giống bấm nút thoát của ứng dụng, ứng dụng tự hỏi lưu nếu có việc dở. Sau 5 giây app kiểm tra lại; còn chạy thì hiện nút Buộc tắt.
+- Buộc tắt: tắt ngay, mất dữ liệu chưa lưu, không hoàn tác được. Ứng dụng chạy ngầm trên Windows chỉ buộc tắt được vì không có cửa sổ nhận lệnh đóng.
+- App không đóng: tiến trình của Windows hoặc macOS, phần mềm bảo mật, tiện ích trình điều khiển phần cứng, tiến trình của tài khoản khác, chính PCGX Cleaner.
+- Nhãn Nên giữ: ứng dụng đồng bộ đám mây (OneDrive, Google Drive, Dropbox) và bộ gõ tiếng Việt (UniKey, EVKey). Đóng được nhưng app nhắc hậu quả.
+- Ứng dụng có thể tự mở lại ở lần khởi động máy sau nếu nó khởi động cùng máy.
+
+## 9. Tác vụ hệ thống
 
 ### Windows
 
@@ -98,14 +108,14 @@ Vùng cấm thắng mọi luật, kể cả bộ luật tải về:
 
 Mọi tác vụ đều ghi vào Lịch sử, và Chạy thử cũng áp dụng.
 
-## 9. Bộ luật và cập nhật
+## 10. Bộ luật và cập nhật
 
 - Cài đặt > Bộ luật cho biết đang dùng bản nào và nguồn của nó.
 - Bật "Tự kiểm tra bộ luật mới" thì mỗi ngày app kiểm một lần khi mở. Bấm "Kiểm tra ngay" để kiểm liền.
 - App chỉ nhận bộ luật có chữ ký đúng, mới hơn bản đang dùng, và không có luật nào trỏ vào vùng cấm. Chi tiết cho người quản lý kho ở docs/cap-nhat-bo-luat.md.
 - "Dùng lại bộ luật đi kèm" bỏ bản tải về.
 
-## 10. Khi có lỗi
+## 11. Khi có lỗi
 
 Ghi lại màn hình nào, bấm nút nào, thông báo gì, chụp màn hình nếu được. Lịch sử và hoàn tác cho biết app đã xóa hay cách ly những gì, và tệp cách ly khôi phục được trong số ngày giữ.
 

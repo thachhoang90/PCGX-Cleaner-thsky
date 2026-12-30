@@ -18,6 +18,7 @@ use std::sync::Arc;
 use tauri::{AppHandle, Emitter, Manager, State};
 
 mod elevation;
+mod procs;
 mod settings;
 mod systask;
 mod rulesupd;
@@ -629,6 +630,87 @@ fn open_dir(path: String) -> Result<(), String> {
     tauri_plugin_opener::open_path(&p, None::<&str>).map_err(|e| e.to_string())
 }
 
+/// Danh sách ứng dụng của tài khoản đang đăng nhập, gộp theo ứng dụng.
+#[tauri::command]
+async fn list_apps() -> Result<procs::AppsReport, String> {
+    tauri::async_runtime::spawn_blocking(procs::list_apps)
+        .await
+        .map_err(|e| e.to_string())
+}
+
+/// Số tiến trình còn chạy trong danh sách (để biết ứng dụng đã đóng chưa).
+#[tauri::command]
+async fn apps_alive(procs: Vec<procs::ProcRef>) -> Result<u32, String> {
+    tauri::async_runtime::spawn_blocking(move || procs::alive(&procs))
+        .await
+        .map_err(|e| e.to_string())
+}
+
+/// Ghi lần đóng hay buộc tắt ứng dụng vào Lịch sử (không ghi lần chạy thử).
+fn journal_app_action(app: &AppHandle, task: &str, r: &procs::ActionResult) {
+    if r.status != "sent" && r.status != "killed" {
+        return;
+    }
+    if let Ok(st) = store(app) {
+        let now = pcgx_core::fsmeta::now_secs();
+        let _ = st.save(&Session {
+            id: pcgx_core::clean::new_session_id(now),
+            started_at: now,
+            finished_at: now,
+            dry_run: false,
+            deleted_size: 0,
+            deleted_count: 0,
+            quarantined_size: 0,
+            quarantined_count: 0,
+            skipped_count: 0,
+            trashed_size: 0,
+            trashed_count: 0,
+            reboot_count: 0,
+            reboot_size: 0,
+            task: Some(task.to_string()),
+            note: Some(r.message.clone()),
+            entries: vec![],
+        });
+    }
+}
+
+/// Đóng lịch sự một ứng dụng. Lõi kiểm tra lại từng tiến trình trước khi gửi lệnh.
+#[tauri::command]
+async fn close_app(
+    app: AppHandle,
+    key: String,
+    name: String,
+    procs: Vec<procs::ProcRef>,
+) -> Result<procs::ActionResult, String> {
+    let dry = Settings::load(&app).dry_run;
+    let r = tauri::async_runtime::spawn_blocking(move || procs::close(&key, &name, &procs, dry))
+        .await
+        .map_err(|e| e.to_string())??;
+    journal_app_action(&app, "Đóng ứng dụng", &r);
+    Ok(r)
+}
+
+/// Buộc tắt một ứng dụng. Giao diện phải hỏi xác nhận trước; `ack` là xác nhận đó.
+#[tauri::command]
+async fn kill_app(
+    app: AppHandle,
+    key: String,
+    name: String,
+    procs: Vec<procs::ProcRef>,
+    ack: bool,
+) -> Result<procs::ActionResult, String> {
+    if !ack {
+        return Err("Cần xác nhận trước khi buộc tắt.".into());
+    }
+    let dry = Settings::load(&app).dry_run;
+    let r =
+        tauri::async_runtime::spawn_blocking(move || procs::force_kill(&key, &name, &procs, dry))
+            .await
+            .map_err(|e| e.to_string())??;
+    journal_app_action(&app, "Buộc tắt ứng dụng", &r);
+    Ok(r)
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -655,6 +737,10 @@ pub fn run() {
             cancel_job,
             reveal_path,
             open_dir,
+            list_apps,
+            apps_alive,
+            close_app,
+            kill_app,
             last_analysis,
             run_clean,
             get_settings,

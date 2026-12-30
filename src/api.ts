@@ -323,6 +323,41 @@ export interface SavedAnalysis {
   report: DiskReport;
 }
 
+export interface ProcRef {
+  pid: number;
+  start: number;
+}
+
+export type Protection = "system" | "security" | "driver" | "self_app" | "unreadable";
+
+export interface AppGroup {
+  key: string;
+  name: string;
+  exe: string;
+  has_window: boolean;
+  window_count: number;
+  procs: ProcRef[];
+  memory: number;
+  cpu: number;
+  started_at: number;
+  protection: Protection | null;
+  protection_label: string | null;
+  keep_hint: string | null;
+}
+
+export interface AppsReport {
+  apps: AppGroup[];
+  other_users: number;
+  read_at: number;
+}
+
+export interface AppAction {
+  status: "sent" | "no_window" | "killed" | "dry_run" | "gone";
+  message: string;
+  done: number;
+  failed: number;
+}
+
 export const api = {
   systemInfo: () => invoke<SystemInfo>("system_info"),
   rules: () => invoke<RuleSet>("get_rules"),
@@ -332,6 +367,10 @@ export const api = {
   cancel: () => invoke<void>("cancel_job"),
   reveal: (path: string) => invoke<void>("reveal_path", { path }),
   openDir: (path: string) => invoke<void>("open_dir", { path }),
+  listApps: () => invoke<AppsReport>("list_apps"),
+  appsAlive: (procs: ProcRef[]) => invoke<number>("apps_alive", { procs }),
+  closeApp: (a: AppGroup) => invoke<AppAction>("close_app", { key: a.key, name: a.name, procs: a.procs }),
+  killApp: (a: AppGroup) => invoke<AppAction>("kill_app", { key: a.key, name: a.name, procs: a.procs, ack: true }),
   lastAnalysis: (path: string) => invoke<SavedAnalysis | null>("last_analysis", { path }),
   clean: (request: CleanRequest) => invoke<CleanReport>("run_clean", { request }),
   settings: () => invoke<Settings>("get_settings"),

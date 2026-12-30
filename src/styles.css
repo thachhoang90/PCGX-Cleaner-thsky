@@ -197,3 +197,6 @@ span.crumb { cursor: default; }
 .bg-notice { display: flex; justify-content: space-between; gap: 12px; align-items: center; border: 1px solid #a7f3d0; background: #ecfdf5; color: var(--ink-2); border-radius: 10px; padding: 10px 14px; margin-bottom: 16px; font-size: 13px; }
 .analyzed-at { margin-top: 6px; }
 [hidden] { display: none !important; }
+
+/* Ứng dụng chạy ngầm */
+.app-name { display: flex; align-items: center; gap: 4px; font-weight: 600; margin-bottom: 2px; }

@@ -2551,10 +2551,11 @@ dependencies = [
 
 [[package]]
 name = "pcgx-cleaner"
-version = "1.1.0"
+version = "1.2.0"
 dependencies = [
  "libc",
  "pcgx-core",
+ "plist",
  "serde",
  "serde_json",
  "sysinfo",
@@ -2568,7 +2569,7 @@ dependencies = [
 
 [[package]]
 name = "pcgx-core"
-version = "1.1.0"
+version = "1.2.0"
 dependencies = [
  "base64 0.22.1",
  "blake3",
