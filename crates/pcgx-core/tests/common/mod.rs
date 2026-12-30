@@ -76,6 +76,7 @@ pub fn fixture() -> Fixture {
         names: vec!["login data*".into(), "pagefile.sys".into()],
         extensions: vec!["vhdx".into()],
         document_extensions: vec!["docx".into(), "pdf".into()],
+        dir_names: vec!["adobe premiere pro auto-save".into()],
     };
     write(&local.join("System/core.bin"), 5000);
     write(&local.join("pkg-cache/a/b/pkg.tgz"), 600);

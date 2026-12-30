@@ -19,6 +19,8 @@ use tauri::{AppHandle, Emitter, Manager, State};
 
 mod elevation;
 mod procs;
+mod locks;
+mod startup;
 mod settings;
 mod systask;
 mod rulesupd;
@@ -711,6 +713,155 @@ async fn kill_app(
     Ok(r)
 }
 
+// ---------- Bản 1.3: khởi động cùng máy, tệp cứng đầu, bản xem trước của dự án ----------
+
+/// Ghi một thao tác vào Lịch sử dưới dạng tác vụ.
+fn journal_simple(app: &AppHandle, task: &str, note: String, entries: Vec<JournalEntry>, trashed_size: u64, reboot_size: u64) {
+    let Ok(st) = store(app) else { return };
+    let now = pcgx_core::fsmeta::now_secs();
+    let trashed_count = entries.iter().filter(|e| e.action == Action::Trashed).count() as u64;
+    let reboot_count = entries.iter().filter(|e| e.action == Action::DeleteOnReboot).count() as u64;
+    let deleted: Vec<&JournalEntry> = entries.iter().filter(|e| e.action == Action::Deleted).collect();
+    let deleted_size = deleted.iter().map(|e| e.size).sum();
+    let deleted_count = deleted.len() as u64;
+    let _ = st.save(&Session {
+        id: pcgx_core::clean::new_session_id(now),
+        started_at: now,
+        finished_at: now,
+        dry_run: false,
+        deleted_size,
+        deleted_count,
+        quarantined_size: 0,
+        quarantined_count: 0,
+        skipped_count: 0,
+        trashed_size,
+        trashed_count,
+        reboot_count,
+        reboot_size,
+        task: Some(task.to_string()),
+        note: Some(note),
+        entries,
+    });
+}
+
+#[tauri::command]
+async fn startup_list() -> Result<startup::StartupReport, String> {
+    let elevated = elevation::is_elevated();
+    tauri::async_runtime::spawn_blocking(move || startup::list(elevated)).await.map_err(|e| e.to_string())
+}
+
+/// Bật hoặc tắt một mục khởi động (ghi StartupApproved như Task Manager, không xóa mục).
+#[tauri::command]
+async fn startup_set(app: AppHandle, id: String, name: String, location: String, enabled: bool) -> Result<String, String> {
+    if Settings::load(&app).dry_run {
+        return Ok(format!("Chạy thử: lẽ ra đã {} {name}.", if enabled { "bật" } else { "tắt" }));
+    }
+    let elevated = elevation::is_elevated();
+    let id2 = id.clone();
+    tauri::async_runtime::spawn_blocking(move || startup::set_enabled(&id2, enabled, elevated)).await.map_err(|e| e.to_string())??;
+    let task = if enabled { "Bật khởi động cùng máy" } else { "Tắt khởi động cùng máy" };
+    journal_simple(&app, task, format!("{name} ({location})"), vec![], 0, 0);
+    Ok(format!("Đã {} {name}. Thay đổi có hiệu lực từ lần đăng nhập sau.", if enabled { "bật" } else { "tắt" }))
+}
+
+fn user_protector(app: &AppHandle) -> Protector {
+    let settings = Settings::load(app);
+    Protector::builtin(&Env::from_system()).with_keep(&settings.keep_dirs)
+}
+
+#[tauri::command]
+async fn stubborn_check(app: AppHandle, paths: Vec<String>) -> Result<Vec<locks::Diagnosis>, String> {
+    let prot = user_protector(&app);
+    tauri::async_runtime::spawn_blocking(move || paths.iter().map(|p| locks::diagnose(p, &prot)).collect())
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn stubborn_remove(app: AppHandle, path: String, method: String) -> Result<String, String> {
+    let m = locks::Method::parse(&method).ok_or("Cách xóa không hợp lệ.")?;
+    let prot = user_protector(&app);
+    if Settings::load(&app).dry_run {
+        return Ok(format!("Chạy thử: lẽ ra đã {}: {path}", m.label()));
+    }
+    let elevated = elevation::is_elevated();
+    let p2 = path.clone();
+    let (msg, size) = tauri::async_runtime::spawn_blocking(move || {
+        let size = locks::diagnose(&p2, &prot).size;
+        locks::remove(&p2, m, &prot, elevated).map(|msg| (msg, size))
+    })
+    .await
+    .map_err(|e| e.to_string())??;
+    let action = match m {
+        locks::Method::OnReboot => Action::DeleteOnReboot,
+        locks::Method::DeleteLongPath => Action::Deleted,
+        _ => Action::Trashed,
+    };
+    let (ts, rs) = match action {
+        Action::Trashed => (size, 0),
+        Action::DeleteOnReboot => (0, size),
+        _ => (0, 0),
+    };
+    let entry = JournalEntry { rule_id: "stubborn".into(), path: path.clone(), size, action, restored: false, purged: false };
+    journal_simple(&app, "Xóa tệp cứng đầu", msg.clone(), vec![entry], ts, rs);
+    Ok(msg)
+}
+
+/// Ứng dụng chứa một tiến trình, để trang Tệp cứng đầu mời đóng ứng dụng đang giữ tệp.
+#[tauri::command]
+async fn app_of_pid(pid: u32) -> Result<Option<procs::AppGroup>, String> {
+    tauri::async_runtime::spawn_blocking(move || procs::list_apps().apps.into_iter().find(|a| a.procs.iter().any(|p| p.pid == pid)))
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn find_previews(app: AppHandle, dir: String) -> Result<Vec<pcgx_core::previews::PreviewDir>, String> {
+    let prot = user_protector(&app);
+    tauri::async_runtime::spawn_blocking(move || pcgx_core::previews::find_previews(std::path::Path::new(&dir), &prot))
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn trash_previews(app: AppHandle, paths: Vec<String>) -> Result<TrashReport, String> {
+    let prot = user_protector(&app);
+    let dry = Settings::load(&app).dry_run;
+    let rep = tauri::async_runtime::spawn_blocking(move || {
+        let mut rep = TrashReport { trashed: 0, trashed_size: 0, refused: vec![] };
+        let mut entries = vec![];
+        for p in paths {
+            let path = PathBuf::from(&p);
+            if let Err(reason) = pcgx_core::previews::preview_trash_allowed(&path, &prot) {
+                rep.refused.push(Refused { path: p, reason });
+                continue;
+            }
+            let size = locks::diagnose(&p, &prot).size;
+            if dry {
+                rep.trashed += 1;
+                rep.trashed_size += size;
+                continue;
+            }
+            match trash::delete(&path) {
+                Ok(()) => {
+                    rep.trashed += 1;
+                    rep.trashed_size += size;
+                    entries.push(JournalEntry { rule_id: "previews".into(), path: p, size, action: Action::Trashed, restored: false, purged: false });
+                }
+                Err(e) => rep.refused.push(Refused { path: p, reason: format!("Không chuyển được: {e}") }),
+            }
+        }
+        (rep, entries)
+    })
+    .await
+    .map_err(|e| e.to_string())?;
+    let (rep, entries) = rep;
+    if !entries.is_empty() {
+        journal_simple(&app, "Bản xem trước của dự án", format!("Chuyển {} thư mục bản xem trước vào thùng rác", entries.len()), entries, rep.trashed_size, 0);
+    }
+    Ok(rep)
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -741,6 +892,13 @@ pub fn run() {
             apps_alive,
             close_app,
             kill_app,
+            startup_list,
+            startup_set,
+            stubborn_check,
+            stubborn_remove,
+            app_of_pid,
+            find_previews,
+            trash_previews,
             last_analysis,
             run_clean,
             get_settings,

@@ -44,6 +44,14 @@ pub struct Rule {
     /// Có giá trị = chỉ quét, chưa cho dọn (kèm lý do hiển thị cho người dùng).
     #[serde(default)]
     pub clean_disabled: Option<String>,
+    /// Thư mục bên trong `paths` mà luật này không đụng (có thể chứa biến và *),
+    /// ví dụ cache của Adobe được tách sang luật riêng có kiểm phần mềm đang chạy.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub exclude_dirs: Vec<String>,
+    /// `paths` khớp nhiều thư mục phiên bản (ví dụ 9.1.0.3879): giữ lại bản mới nhất,
+    /// chỉ tính các bản cũ hơn. Thư mục không mang tên phiên bản bị bỏ qua.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub keep_newest: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

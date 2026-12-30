@@ -162,7 +162,19 @@ pub fn walk_rule(
             roots.insert(p);
         }
     }
+    if rule.keep_newest {
+        roots = older_versions(roots.into_iter().collect()).into_iter().collect();
+    }
+    let excluded: Vec<String> = rule
+        .exclude_dirs
+        .iter()
+        .flat_map(|d| env.resolve(d))
+        .map(|p| crate::protect::norm(&p.to_string_lossy()))
+        .collect();
     for root in roots {
+        if under_any(&root, &excluded) {
+            continue;
+        }
         // Vùng cấm luôn thắng: thư mục gốc nằm trong vùng cấm thì bỏ qua.
         if !prot.rule_dir_allowed(&root) {
             stats.notes.push(format!("Bỏ qua {} vì nằm trong vùng cấm.", root.display()));
@@ -231,6 +243,9 @@ pub fn walk_rule(
                 }
                 continue;
             }
+            if under_any(&path, &excluded) {
+                continue;
+            }
             if meta.is_file() {
                 if accept(&path, &meta, rule, &m, prot, cutoff, seen, stats) {
                     on_file(Candidate { path: &path, meta: &meta, root: &root });
@@ -280,12 +295,55 @@ fn accept(
 }
 
 /// Phần mềm chủ của luật đang chạy.
+/// Tên kết thúc bằng `*` khớp mọi tiến trình bắt đầu bằng phần trước dấu `*`
+/// (macOS đặt năm phiên bản vào tên, ví dụ "Adobe Photoshop 2025").
 pub fn owners_running(rule: &Rule, running: &HashSet<String>) -> Vec<String> {
-    rule.owner_processes
-        .iter()
-        .filter(|p| running.contains(&p.to_lowercase()))
-        .cloned()
-        .collect()
+    let mut out: Vec<String> = Vec::new();
+    for p in &rule.owner_processes {
+        let lp = p.to_lowercase();
+        let hit: Option<String> = match lp.strip_suffix('*') {
+            Some(prefix) if !prefix.is_empty() => running.iter().find(|r| r.starts_with(prefix)).cloned(),
+            Some(_) => None,
+            None => running.contains(&lp).then(|| p.clone()),
+        };
+        if let Some(h) = hit {
+            if !out.contains(&h) {
+                out.push(h);
+            }
+        }
+    }
+    out
+}
+
+/// Tên thư mục dạng phiên bản (chỉ số và dấu chấm, ví dụ 9.1.0.3879).
+pub fn parse_version(name: &str) -> Option<Vec<u64>> {
+    if name.is_empty() || !name.chars().all(|c| c.is_ascii_digit() || c == '.') {
+        return None;
+    }
+    name.split('.').map(|x| x.parse::<u64>().ok()).collect()
+}
+
+/// Với luật `keep_newest`: chỉ giữ thư mục phiên bản cũ hơn bản mới nhất.
+pub fn older_versions(roots: Vec<PathBuf>) -> Vec<PathBuf> {
+    let mut v: Vec<(Vec<u64>, PathBuf)> = roots
+        .into_iter()
+        .filter(|p| p.is_dir())
+        .filter_map(|p| {
+            let n = p.file_name()?.to_string_lossy().into_owned();
+            parse_version(&n).map(|ver| (ver, p))
+        })
+        .collect();
+    v.sort();
+    v.pop();
+    v.into_iter().map(|(_, p)| p).collect()
+}
+
+fn under_any(path: &Path, dirs: &[String]) -> bool {
+    if dirs.is_empty() {
+        return false;
+    }
+    let p = crate::protect::norm(&path.to_string_lossy());
+    dirs.iter().any(|d| p == *d || (p.starts_with(d.as_str()) && p.as_bytes().get(d.len()) == Some(&b'/')))
 }
 
 /// Mức sau khi điều chỉnh theo tình trạng máy.

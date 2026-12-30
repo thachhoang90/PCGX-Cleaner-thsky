@@ -9,16 +9,20 @@ import SystemTasks from "./pages/SystemTasks";
 import MacSystemTasks from "./pages/MacSystemTasks";
 import Help from "./pages/Help";
 import Apps from "./pages/Apps";
+import Startup from "./pages/Startup";
+import Stubborn from "./pages/Stubborn";
 import { checkRules, dueForAutoCheck } from "./rulesUpdate";
 import { Job, JobContext } from "./jobs";
 
-export type Page = "overview" | "cleanup" | "analyzer" | "apps" | "system" | "history" | "settings" | "help";
+export type Page = "overview" | "cleanup" | "analyzer" | "apps" | "startup" | "stubborn" | "system" | "history" | "settings" | "help";
 
 const NAV: { key: Page; label: string }[] = [
   { key: "overview", label: "Tổng quan" },
   { key: "cleanup", label: "Dọn rác" },
   { key: "analyzer", label: "Phân tích ổ đĩa" },
   { key: "apps", label: "Ứng dụng chạy ngầm" },
+  { key: "startup", label: "Khởi động cùng máy" },
+  { key: "stubborn", label: "Tệp cứng đầu" },
   { key: "system", label: "Tác vụ hệ thống" },
   { key: "history", label: "Lịch sử và hoàn tác" },
   { key: "settings", label: "Cài đặt" },
@@ -159,7 +163,7 @@ export default function App() {
           )}
           {visited.has("cleanup") && (
             <div hidden={page !== "cleanup"}>
-              <Cleanup scan={scan} onScan={startScan} info={info} settings={settings} />
+              <Cleanup scan={scan} onScan={startScan} info={info} settings={settings} onOpenApps={() => go("apps")} />
             </div>
           )}
           {visited.has("analyzer") && (
@@ -170,6 +174,16 @@ export default function App() {
           {visited.has("apps") && (
             <div hidden={page !== "apps"}>
               <Apps info={info} settings={settings} active={page === "apps"} />
+            </div>
+          )}
+          {visited.has("startup") && (
+            <div hidden={page !== "startup"}>
+              <Startup info={info} settings={settings} active={page === "startup"} />
+            </div>
+          )}
+          {visited.has("stubborn") && (
+            <div hidden={page !== "stubborn"}>
+              <Stubborn info={info} settings={settings} />
             </div>
           )}
           {visited.has("system") && (

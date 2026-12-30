@@ -2,7 +2,7 @@
 
 PCGX Cleaner dọn tệp rác, cache do hệ điều hành và phần mềm sinh ra, và cho xem tệp nào đang chiếm chỗ. App chỉ đề xuất xóa những gì nằm trong bộ luật đã biết, và không bao giờ đụng vào vùng cấm.
 
-Bản này dùng cho PCGX Cleaner 1.2 trên Windows 10, 11 và macOS.
+Bản này dùng cho PCGX Cleaner 1.3 trên Windows 10, 11 và macOS.
 
 ## 1. Cài đặt
 
@@ -27,6 +27,8 @@ Bản này dùng cho PCGX Cleaner 1.2 trên Windows 10, 11 và macOS.
 | Dọn rác | Xem rác theo nhóm và mức an toàn, chọn rồi dọn |
 | Phân tích ổ đĩa | Xem tệp nào chiếm chỗ: thể loại, sơ đồ khối, tệp lớn nhất, tệp trùng |
 | Ứng dụng chạy ngầm | Xem ứng dụng đang chạy, đóng hoặc buộc tắt ứng dụng không cần |
+| Khởi động cùng máy | Bật, tắt phần mềm tự chạy khi đăng nhập Windows |
+| Tệp cứng đầu | Tìm lý do tệp không xóa được và xóa theo cách an toàn |
 | Tác vụ hệ thống | Việc cần quyền quản trị: Windows Update, DISM, Windows.old (Windows); nhật ký hệ thống, Time Machine, Full Disk Access (Mac) |
 | Lịch sử và hoàn tác | Xem từng lần dọn, khôi phục tệp đang cách ly |
 | Cài đặt | Cách xóa, số ngày cách ly, Chạy thử, chế độ chuyên gia, thư mục muốn giữ, bộ luật |
@@ -90,7 +92,29 @@ Vùng cấm thắng mọi luật, kể cả bộ luật tải về:
 - Nhãn Nên giữ: ứng dụng đồng bộ đám mây (OneDrive, Google Drive, Dropbox) và bộ gõ tiếng Việt (UniKey, EVKey). Đóng được nhưng app nhắc hậu quả.
 - Ứng dụng có thể tự mở lại ở lần khởi động máy sau nếu nó khởi động cùng máy.
 
-## 9. Tác vụ hệ thống
+## 9. Khởi động cùng máy (Windows)
+
+- Mục trong Run và thư mục Startup: bấm Tắt hoặc Bật lại. App ghi trạng thái như Task Manager, không xóa mục, nên bật lại được bất cứ lúc nào. Có hiệu lực từ lần đăng nhập sau.
+- Mục áp dụng cho cả máy cần mở app với quyền quản trị.
+- Tác vụ khi đăng nhập và dịch vụ tự khởi động chỉ để xem.
+- Mục có nhãn Nên giữ (phần mềm bảo mật, trình điều khiển, đồng bộ đám mây, bộ gõ tiếng Việt) sẽ hỏi lại trước khi tắt. Nhãn Cần xem kỹ là phần mềm chạy từ thư mục tạm: anh nên quét bằng Microsoft Defender.
+
+## 10. Tệp cứng đầu
+
+1. Bấm Chọn tệp hoặc Chọn thư mục.
+2. App cho biết phần mềm nào đang mở tệp, tệp có chỉ đọc hay đường dẫn quá dài không.
+3. Bấm Đóng ứng dụng này cạnh phần mềm đang giữ tệp, chờ vài giây, app kiểm lại.
+4. Bấm Chuyển vào thùng rác. Nếu vẫn không được: Hẹn xóa khi khởi động lại (cần quyền quản trị, không qua thùng rác), hoặc Xóa hẳn với đường dẫn quá dài.
+5. Vùng cấm vẫn được giữ, kể cả ở trang này.
+
+## 11. Rác của CapCut và Adobe
+
+- Quét nhanh có thêm các nhóm Adobe (Media Cache, tệp tạm Photoshop, Bridge, Camera Raw) và CapCut (cache, bản cũ). Nhóm nào có phần mềm đang chạy thì không dọn; bấm Đóng ở trang Ứng dụng chạy ngầm rồi quét lại.
+- Dự án, bản nháp, tệp tự lưu của các phần mềm này luôn được giữ.
+- Bản xem trước của Premiere Pro và Lightroom nằm cạnh dự án: cuối trang Dọn rác, bấm Chọn thư mục dự án.
+- Trên Mac, CapCut để cache trong thư mục Movies (vùng cấm), nên app không dọn; anh xóa cache trong cài đặt của CapCut.
+
+## 12. Tác vụ hệ thống
 
 ### Windows
 
@@ -108,14 +132,14 @@ Vùng cấm thắng mọi luật, kể cả bộ luật tải về:
 
 Mọi tác vụ đều ghi vào Lịch sử, và Chạy thử cũng áp dụng.
 
-## 10. Bộ luật và cập nhật
+## 13. Bộ luật và cập nhật
 
 - Cài đặt > Bộ luật cho biết đang dùng bản nào và nguồn của nó.
 - Bật "Tự kiểm tra bộ luật mới" thì mỗi ngày app kiểm một lần khi mở. Bấm "Kiểm tra ngay" để kiểm liền.
 - App chỉ nhận bộ luật có chữ ký đúng, mới hơn bản đang dùng, và không có luật nào trỏ vào vùng cấm. Chi tiết cho người quản lý kho ở docs/cap-nhat-bo-luat.md.
 - "Dùng lại bộ luật đi kèm" bỏ bản tải về.
 
-## 11. Khi có lỗi
+## 14. Khi có lỗi
 
 Ghi lại màn hình nào, bấm nút nào, thông báo gì, chụp màn hình nếu được. Lịch sử và hoàn tác cho biết app đã xóa hay cách ly những gì, và tệp cách ly khôi phục được trong số ngày giữ.
 

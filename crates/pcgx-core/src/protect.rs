@@ -32,6 +32,10 @@ pub struct ProtectSpec {
     /// Phần mở rộng tài liệu: trong thư mục rác thì tách riêng, không tính là an toàn.
     #[serde(default)]
     pub document_extensions: Vec<String>,
+    /// Tên thư mục bị cấm ở bất cứ đâu, cùng mọi thứ bên trong (mẫu glob, không phân biệt
+    /// hoa thường), ví dụ thư mục tự lưu của Premiere Pro nằm cạnh tệp dự án.
+    #[serde(default)]
+    pub dir_names: Vec<String>,
 }
 
 const PROTECTED_JSON: &str = include_str!("../../../rules/protected.json");
@@ -47,6 +51,8 @@ pub enum ProtectReason {
     UserData,
     /// Nằm trong thư mục người dùng tự chọn giữ trong Cài đặt.
     UserKeep,
+    /// Dự án, bản nháp hoặc tệp tự lưu của phần mềm dựng phim, đồ họa.
+    ProjectData,
 }
 
 impl ProtectReason {
@@ -56,6 +62,7 @@ impl ProtectReason {
             ProtectReason::SystemFolder => "Thư mục hệ thống",
             ProtectReason::UserData => "Dữ liệu người dùng",
             ProtectReason::UserKeep => "Thư mục anh chọn giữ",
+            ProtectReason::ProjectData => "Dự án hoặc tệp tự lưu",
         }
     }
 }
@@ -67,6 +74,7 @@ pub struct Protector {
     user_data: Vec<String>,
     keep: Vec<String>,
     names: Vec<glob::Pattern>,
+    dir_names: Vec<glob::Pattern>,
     extensions: HashSet<String>,
     document_extensions: HashSet<String>,
 }
@@ -117,6 +125,11 @@ impl Protector {
                 .iter()
                 .filter_map(|n| glob::Pattern::new(&n.to_lowercase()).ok())
                 .collect(),
+            dir_names: spec
+                .dir_names
+                .iter()
+                .filter_map(|n| glob::Pattern::new(&n.to_lowercase()).ok())
+                .collect(),
             extensions: spec.extensions.iter().map(|e| e.to_lowercase()).collect(),
             document_extensions: spec.document_extensions.iter().map(|e| e.to_lowercase()).collect(),
         }
@@ -145,6 +158,12 @@ impl Protector {
     pub fn check(&self, path: &Path) -> Option<ProtectReason> {
         if let Some(r) = self.name_reason(path) {
             return Some(r);
+        }
+        if !self.dir_names.is_empty() {
+            let s = path.to_string_lossy().to_lowercase();
+            if s.split(['/', '\\']).any(|c| !c.is_empty() && self.dir_names.iter().any(|p| p.matches(c))) {
+                return Some(ProtectReason::ProjectData);
+            }
         }
         let p = norm(&path.to_string_lossy());
         if self.keep.iter().any(|k| under(&p, k)) {

@@ -358,6 +358,57 @@ export interface AppAction {
   failed: number;
 }
 
+export interface StartupItem {
+  id: string;
+  name: string;
+  command: string;
+  exe: string;
+  source: "run" | "run32" | "startup_folder" | "runonce" | "task" | "service";
+  scope: "user" | "machine";
+  location: string;
+  enabled: boolean;
+  can_toggle: boolean;
+  needs_admin: boolean;
+  hint: string | null;
+  running: boolean;
+}
+
+export interface StartupReport {
+  supported: boolean;
+  items: StartupItem[];
+  elevated: boolean;
+  notes: string[];
+}
+
+export interface Holder {
+  pid: number;
+  name: string;
+  kind: "app" | "service" | "other";
+}
+
+export interface Diagnosis {
+  path: string;
+  exists: boolean;
+  is_dir: boolean;
+  size: number;
+  file_count: number;
+  protected: string | null;
+  read_only: boolean;
+  long_path: boolean;
+  holders: Holder[];
+  complete: boolean;
+  notes: string[];
+}
+
+export type RemoveMethod = "trash" | "readonly_trash" | "reboot" | "long_delete";
+
+export interface PreviewDir {
+  path: string;
+  kind: "premiere_video" | "premiere_audio" | "lightroom";
+  size: number;
+  files: number;
+}
+
 export const api = {
   systemInfo: () => invoke<SystemInfo>("system_info"),
   rules: () => invoke<RuleSet>("get_rules"),
@@ -370,6 +421,14 @@ export const api = {
   listApps: () => invoke<AppsReport>("list_apps"),
   appsAlive: (procs: ProcRef[]) => invoke<number>("apps_alive", { procs }),
   closeApp: (a: AppGroup) => invoke<AppAction>("close_app", { key: a.key, name: a.name, procs: a.procs }),
+  startupList: () => invoke<StartupReport>("startup_list"),
+  startupSet: (it: StartupItem, enabled: boolean) =>
+    invoke<string>("startup_set", { id: it.id, name: it.name, location: it.location, enabled }),
+  stubbornCheck: (paths: string[]) => invoke<Diagnosis[]>("stubborn_check", { paths }),
+  stubbornRemove: (path: string, method: RemoveMethod) => invoke<string>("stubborn_remove", { path, method }),
+  appOfPid: (pid: number) => invoke<AppGroup | null>("app_of_pid", { pid }),
+  findPreviews: (dir: string) => invoke<PreviewDir[]>("find_previews", { dir }),
+  trashPreviews: (paths: string[]) => invoke<TrashReport>("trash_previews", { paths }),
   killApp: (a: AppGroup) => invoke<AppAction>("kill_app", { key: a.key, name: a.name, procs: a.procs, ack: true }),
   lastAnalysis: (path: string) => invoke<SavedAnalysis | null>("last_analysis", { path }),
   clean: (request: CleanRequest) => invoke<CleanReport>("run_clean", { request }),

@@ -1,5 +1,5 @@
 {
-  "version": "2026.12.29.1",
+  "version": "2026.12.30.1",
   "os": "windows",
   "rules": [
     {
@@ -12,7 +12,10 @@
       ],
       "level": "safe",
       "description": "Tệp tạm của phần mềm. Chỉ tính tệp cũ hơn 24 giờ.",
-      "min_age_hours": 24
+      "min_age_hours": 24,
+      "exclude": [
+        "photoshop temp*"
+      ]
     },
     {
       "id": "win.temp.system",
@@ -375,6 +378,122 @@
       "owner_processes": [
         "unity hub.exe"
       ]
+    },
+    {
+      "id": "adobe.mediacache.files",
+      "name": "Adobe: tệp Media Cache",
+      "group": "app",
+      "paths": [
+        "%APPDATA%\\Adobe\\Common\\Media Cache Files"
+      ],
+      "level": "safe",
+      "min_age_hours": 24,
+      "owner_processes": [
+        "adobe premiere pro.exe",
+        "afterfx.exe",
+        "adobe media encoder.exe",
+        "adobe audition.exe"
+      ],
+      "uncertain": true,
+      "description": "Âm thanh đã chuyển đổi và tệp chỉ mục mà Premiere Pro, After Effects, Media Encoder tạo khi nhập media. Phần mềm tự tạo lại khi mở dự án, lần mở đầu có thể chậm hơn. Không đụng tệp dự án và tệp tự lưu."
+    },
+    {
+      "id": "adobe.mediacache.db",
+      "name": "Adobe: cơ sở dữ liệu Media Cache",
+      "group": "app",
+      "paths": [
+        "%APPDATA%\\Adobe\\Common\\Media Cache"
+      ],
+      "level": "review",
+      "owner_processes": [
+        "adobe premiere pro.exe",
+        "afterfx.exe",
+        "adobe media encoder.exe",
+        "adobe audition.exe"
+      ],
+      "uncertain": true,
+      "description": "Danh mục của Media Cache. Xóa thì Premiere Pro và After Effects lập lại danh mục ở lần mở sau."
+    },
+    {
+      "id": "adobe.photoshop.temp",
+      "name": "Photoshop: tệp tạm",
+      "group": "app",
+      "paths": [
+        "%TEMP%",
+        "%LOCALAPPDATA%\\Temp"
+      ],
+      "file_patterns": [
+        "photoshop temp*"
+      ],
+      "recursive": false,
+      "level": "safe",
+      "min_age_hours": 24,
+      "owner_processes": [
+        "photoshop.exe"
+      ],
+      "description": "Tệp nháp (scratch) Photoshop dùng khi đang mở ảnh, thường còn sót sau khi Photoshop bị tắt đột ngột. Chỉ dọn khi Photoshop không chạy."
+    },
+    {
+      "id": "adobe.bridge.cache",
+      "name": "Adobe Bridge: cache",
+      "group": "app",
+      "paths": [
+        "%APPDATA%\\Adobe\\Bridge *\\Cache"
+      ],
+      "level": "review",
+      "owner_processes": [
+        "adobe bridge.exe",
+        "bridge.exe"
+      ],
+      "uncertain": true,
+      "description": "Ảnh thu nhỏ và bản xem trước Bridge tạo khi duyệt thư mục. Bridge tạo lại khi duyệt lần sau, có thể chậm với thư mục nhiều ảnh."
+    },
+    {
+      "id": "adobe.cameraraw.cache",
+      "name": "Adobe Camera Raw: cache",
+      "group": "app",
+      "paths": [
+        "%LOCALAPPDATA%\\Adobe\\CameraRaw\\Cache"
+      ],
+      "level": "safe",
+      "owner_processes": [
+        "photoshop.exe",
+        "adobe bridge.exe",
+        "bridge.exe",
+        "lightroom.exe"
+      ],
+      "uncertain": true,
+      "description": "Bản xem trước ảnh RAW của Camera Raw. Không chứa chỉnh sửa của anh (chỉnh sửa nằm trong tệp .xmp hoặc catalog)."
+    },
+    {
+      "id": "capcut.cache",
+      "name": "CapCut: cache",
+      "group": "app",
+      "paths": [
+        "%LOCALAPPDATA%\\CapCut\\User Data\\Cache"
+      ],
+      "level": "safe",
+      "min_age_hours": 24,
+      "owner_processes": [
+        "capcut.exe"
+      ],
+      "uncertain": true,
+      "description": "Tệp tạm, proxy và hiệu ứng tải về của CapCut. CapCut tạo lại hoặc tải lại khi cần. Dự án và bản nháp nằm trong User Data\\Projects, luôn được giữ."
+    },
+    {
+      "id": "capcut.oldversions",
+      "name": "CapCut: bản cũ sau cập nhật",
+      "group": "app",
+      "paths": [
+        "%LOCALAPPDATA%\\CapCut\\Apps\\*"
+      ],
+      "keep_newest": true,
+      "level": "review",
+      "owner_processes": [
+        "capcut.exe"
+      ],
+      "uncertain": true,
+      "description": "Các thư mục phiên bản CapCut cũ còn giữ lại sau khi cập nhật. App luôn giữ bản mới nhất. Không có dự án trong thư mục này."
     },
     {
       "id": "dev.npm",

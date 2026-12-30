@@ -12,7 +12,8 @@
       "%PROGRAMDATA%",
       "%USERPROFILE%\\.ssh",
       "%USERPROFILE%\\.gnupg",
-      "%APPDATA%\\Mozilla\\Firefox\\Profiles"
+      "%APPDATA%\\Mozilla\\Firefox\\Profiles",
+      "%LOCALAPPDATA%\\CapCut\\User Data\\Projects"
     ],
     "allow": [
       "%WINDIR%\\Temp",
@@ -54,13 +55,52 @@
       "logins.json"
     ],
     "extensions": [
-      "vhdx", "vhd", "avhdx", "vmdk", "vdi", "qcow2", "vmcx", "vmrs",
-      "pem", "key", "pfx", "p12", "kdbx", "kdb", "ppk",
-      "pst", "ost",
-      "sys", "efi"
+      "vhdx",
+      "vhd",
+      "avhdx",
+      "vmdk",
+      "vdi",
+      "qcow2",
+      "vmcx",
+      "vmrs",
+      "pem",
+      "key",
+      "pfx",
+      "p12",
+      "kdbx",
+      "kdb",
+      "ppk",
+      "pst",
+      "ost",
+      "sys",
+      "efi",
+      "prproj",
+      "aep",
+      "aet",
+      "lrcat",
+      "psb"
     ],
     "document_extensions": [
-      "doc", "docx", "xls", "xlsx", "ppt", "pptx", "pdf", "odt", "ods", "odp", "psd", "ai", "indd"
+      "doc",
+      "docx",
+      "xls",
+      "xlsx",
+      "ppt",
+      "pptx",
+      "pdf",
+      "odt",
+      "ods",
+      "odp",
+      "psd",
+      "ai",
+      "indd"
+    ],
+    "dir_names": [
+      "adobe premiere pro auto-save",
+      "adobe after effects auto-save",
+      "autorecover",
+      "*smart previews.lrdata",
+      "com.lveditor.draft"
     ]
   },
   "macos": {
@@ -101,12 +141,47 @@
       "logins.json"
     ],
     "extensions": [
-      "vmdk", "vdi", "qcow2", "img", "sparseimage", "sparsebundle",
-      "pem", "key", "p12", "kdbx", "kdb", "keychain", "keychain-db",
-      "photoslibrary", "musiclibrary"
+      "vmdk",
+      "vdi",
+      "qcow2",
+      "img",
+      "sparseimage",
+      "sparsebundle",
+      "pem",
+      "key",
+      "p12",
+      "kdbx",
+      "kdb",
+      "keychain",
+      "keychain-db",
+      "photoslibrary",
+      "musiclibrary",
+      "prproj",
+      "aep",
+      "aet",
+      "lrcat",
+      "psb"
     ],
     "document_extensions": [
-      "doc", "docx", "xls", "xlsx", "ppt", "pptx", "pdf", "pages", "numbers", "key", "psd", "ai"
+      "doc",
+      "docx",
+      "xls",
+      "xlsx",
+      "ppt",
+      "pptx",
+      "pdf",
+      "pages",
+      "numbers",
+      "key",
+      "psd",
+      "ai"
+    ],
+    "dir_names": [
+      "adobe premiere pro auto-save",
+      "adobe after effects auto-save",
+      "autorecover",
+      "*smart previews.lrdata",
+      "com.lveditor.draft"
     ]
   }
 }

@@ -5,6 +5,7 @@ import { LevelBadge } from "../components/Badge";
 import CleanDialog from "../components/CleanDialog";
 import PathCrumbs, { relativeTo } from "../components/PathCrumbs";
 import { useJobReporter } from "../jobs";
+import ProjectPreviews from "../components/ProjectPreviews";
 import { bytes, date, num } from "../format";
 
 const GROUP_LABEL: Record<string, string> = {
@@ -20,6 +21,7 @@ interface Props {
   info: SystemInfo | null;
   settings: Settings | null;
   onScan: () => void;
+  onOpenApps?: () => void;
 }
 
 /** Nhóm có được chọn để dọn không (theo mức và cài đặt). */
@@ -29,7 +31,7 @@ function selectable(g: GroupResult, settings: Settings | null): boolean {
   return true;
 }
 
-export default function Cleanup({ scan, onScan, info, settings }: Props) {
+export default function Cleanup({ scan, onScan, info, settings, onOpenApps }: Props) {
   const r = scan.report;
   const [filter, setFilter] = useState<Level | "all">("all");
   const [choice, setChoice] = useState<Map<string, boolean>>(new Map());
@@ -196,6 +198,7 @@ export default function Cleanup({ scan, onScan, info, settings }: Props) {
                           onToggle={() => toggle(g)}
                           open={open === g.rule_id}
                           onOpen={() => setOpen(open === g.rule_id ? null : g.rule_id)}
+                          onOpenApps={onOpenApps}
                         />
                       ))}
                     </tbody>
@@ -218,6 +221,7 @@ export default function Cleanup({ scan, onScan, info, settings }: Props) {
           </p>
         </>
       )}
+      <ProjectPreviews settings={settings} />
     </div>
   );
 }
@@ -265,6 +269,7 @@ function GroupRow({
   onToggle,
   open,
   onOpen,
+  onOpenApps,
 }: {
   g: GroupResult;
   checked: boolean;
@@ -272,6 +277,7 @@ function GroupRow({
   onToggle: () => void;
   open: boolean;
   onOpen: () => void;
+  onOpenApps?: () => void;
 }) {
   return (
     <>
@@ -291,7 +297,19 @@ function GroupRow({
               {g.paths.length > 1 && <span className="muted"> và {num(g.paths.length - 1)} thư mục khác</span>}
             </div>
           )}
-          {g.owner_running.length > 0 && <div className="sub warn-text">{g.owner_running.join(", ")} đang chạy</div>}
+          {g.owner_running.length > 0 && (
+            <div className="sub warn-text">
+              {g.owner_running.join(", ")} đang chạy
+              {onOpenApps && (
+                <>
+                  {" "}
+                  <button type="button" className="link-btn small" onClick={onOpenApps}>
+                    Đóng ở trang Ứng dụng chạy ngầm
+                  </button>
+                </>
+              )}
+            </div>
+          )}
           {g.clean_disabled && <div className="sub">{g.clean_disabled}</div>}
           {g.base_level === "danger" && !canSelect && !g.clean_disabled && <div className="sub">Bật chế độ chuyên gia trong Cài đặt để chọn</div>}
         </th>

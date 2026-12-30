@@ -68,6 +68,15 @@ export default function Help({ info }: Props) {
       </section>
 
       <section className="card">
+        <h2>Khởi động cùng máy, tệp cứng đầu, rác CapCut và Adobe</h2>
+        <ul className="plain stack-sm">
+          <li>Khởi động cùng máy (Windows): tắt giống Task Manager, mục vẫn còn và bật lại được. Có hiệu lực từ lần đăng nhập sau.</li>
+          <li>Tệp cứng đầu: chọn tệp, app cho biết phần mềm nào đang giữ, đóng phần mềm đó rồi chuyển tệp vào thùng rác.</li>
+          <li>Rác CapCut và Adobe chỉ dọn khi phần mềm đó đã đóng. Dự án và tệp tự lưu luôn được giữ. Bản xem trước cạnh dự án: cuối trang Dọn rác.</li>
+        </ul>
+      </section>
+
+      <section className="card">
         <h2>Tác vụ hệ thống</h2>
         {mac ? (
           <ul className="plain stack-sm">

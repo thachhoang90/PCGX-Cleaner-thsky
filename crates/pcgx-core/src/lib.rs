@@ -14,11 +14,13 @@ pub mod fastwalk;
 pub mod fsmeta;
 pub mod history;
 pub mod model;
+pub mod previews;
 pub mod procs;
 pub mod protect;
 pub mod rules;
 pub mod rules_update;
 pub mod scan;
+pub mod startup;
 pub mod trash;
 
 pub use analyze::{analyze_disk, AnalyzeOptions, DiskReport};

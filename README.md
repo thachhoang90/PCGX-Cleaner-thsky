@@ -2,9 +2,18 @@
 
 Ứng dụng dọn dẹp máy tính cho Windows và macOS: quét tệp rác, cache do hệ điều hành và phần mềm sinh ra, phân tích ổ đĩa theo thể loại tệp, và chỉ đề xuất xóa những gì chắc chắn an toàn.
 
-## Trạng thái: bản 1.2.0
+## Trạng thái: bản 1.3.0
 
 Hướng dẫn sử dụng đầy đủ: [docs/huong-dan-su-dung.md](docs/huong-dan-su-dung.md).
+
+Bản 1.3.0 thêm:
+
+- Dọn rác phần mềm dựng phim và đồ họa: Media Cache của Premiere Pro, After Effects, Media Encoder; tệp tạm Photoshop; cache Bridge và Camera Raw; cache và bản cũ còn sót của CapCut (luôn giữ bản mới nhất). Mỗi luật chỉ dọn khi phần mềm đó không chạy; tên tiến trình có năm phiên bản trên Mac (như Adobe Photoshop 2025) cũng được nhận ra.
+- Vùng cấm mới: dự án và bản nháp CapCut, thư mục tự lưu của Premiere Pro, After Effects, AutoRecover của Photoshop, Smart Previews của Lightroom, tệp .prproj, .aep, .lrcat, .psb.
+- macOS: luật Cache người dùng không còn quét cache của Adobe; phần này chuyển sang luật riêng có kiểm phần mềm đang chạy.
+- Bản xem trước cạnh dự án (cuối trang Dọn rác): chọn thư mục dự án, app tìm bản xem trước của Premiere Pro và ảnh xem trước của catalog Lightroom để chuyển vào thùng rác.
+- Trang Khởi động cùng máy (Windows): mục Run và thư mục Startup bật, tắt được như Task Manager (ghi StartupApproved, không xóa mục); RunOnce, tác vụ khi đăng nhập và dịch vụ tự khởi động chỉ để xem. Có nhãn Nên giữ, Có thể tắt, Cần xem kỹ.
+- Trang Tệp cứng đầu: chọn tệp hoặc thư mục, app tìm phần mềm đang mở tệp (Restart Manager trên Windows, lsof trên Mac), mời đóng phần mềm đó, rồi chuyển vào thùng rác; có bỏ chỉ đọc, hẹn xóa khi khởi động lại, và xóa hẳn cho đường dẫn quá 260 ký tự.
 
 Bản 1.2.0 thêm trang Ứng dụng chạy ngầm:
 
@@ -80,7 +89,7 @@ Mỗi lần có mã mới, GitHub Actions tự đóng gói bộ cài.
 2. Kéo xuống mục Artifacts, tải `PCGX-Cleaner-Windows` hoặc `PCGX-Cleaner-macOS` (cần đăng nhập GitHub).
 3. Giải nén.
 
-Windows: chạy tệp `PCGX Cleaner_1.2.0_x64-setup.exe`. Bản chưa ký số nên Windows SmartScreen sẽ cảnh báo: bấm "More info" rồi "Run anyway". Muốn đọc đủ các thư mục cần quyền quản trị và dùng trang Tác vụ hệ thống, bấm "Mở lại với quyền quản trị" trong app, hoặc bấm chuột phải vào PCGX Cleaner và chọn "Run as administrator".
+Windows: chạy tệp `PCGX Cleaner_1.3.0_x64-setup.exe`. Bản chưa ký số nên Windows SmartScreen sẽ cảnh báo: bấm "More info" rồi "Run anyway". Muốn đọc đủ các thư mục cần quyền quản trị và dùng trang Tác vụ hệ thống, bấm "Mở lại với quyền quản trị" trong app, hoặc bấm chuột phải vào PCGX Cleaner và chọn "Run as administrator".
 
 macOS: mở tệp `.dmg`, kéo PCGX Cleaner vào Applications. Bản chưa ký số nên lần đầu macOS sẽ chặn: trên macOS 14 trở về trước, bấm chuột phải vào ứng dụng, chọn Open rồi Open; trên macOS 15 trở lên, mở System Settings > Privacy & Security, kéo xuống dưới và bấm "Open Anyway". Nếu macOS báo ứng dụng "bị hỏng", mở Terminal và chạy `xattr -cr "/Applications/PCGX Cleaner.app"` rồi mở lại. Để quét đủ cache của các ứng dụng sandbox, bật Full Disk Access theo hướng dẫn ở trang Tác vụ hệ thống.
 
