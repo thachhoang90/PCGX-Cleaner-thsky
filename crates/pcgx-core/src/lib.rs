@@ -19,6 +19,7 @@ pub mod procs;
 pub mod protect;
 pub mod rules;
 pub mod rules_update;
+pub mod schedule;
 pub mod scan;
 pub mod startup;
 pub mod trash;

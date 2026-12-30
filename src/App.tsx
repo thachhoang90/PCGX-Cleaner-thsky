@@ -160,7 +160,7 @@ export default function App() {
         <JobContext.Provider value={reportJob}>
           {visited.has("overview") && (
             <div hidden={page !== "overview"}>
-              <Overview drives={drives} scan={scan} info={info} onScan={startScan} onAnalyze={openAnalyzer} onOpenCleanup={() => go("cleanup")} />
+              <Overview drives={drives} scan={scan} info={info} onScan={startScan} onAnalyze={openAnalyzer} onOpenCleanup={() => go("cleanup")} lowDiskGb={settings?.low_disk_gb ?? 10} />
             </div>
           )}
           {visited.has("cleanup") && (

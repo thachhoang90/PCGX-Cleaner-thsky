@@ -21,6 +21,7 @@ mod elevation;
 mod procs;
 mod locks;
 mod startup;
+mod schedule;
 mod uninstall;
 mod settings;
 mod systask;
@@ -941,6 +942,36 @@ async fn trash_leftovers(app: AppHandle, name: String, paths: Vec<String>) -> Re
     Ok(rep)
 }
 
+/// Lượt dọn theo lịch, không giao diện (gọi từ main khi có tham số --auto-clean).
+pub fn auto_clean() -> i32 {
+    schedule::run_headless()
+}
+
+#[tauri::command]
+fn schedule_status(app: AppHandle) -> schedule::ScheduleStatus {
+    let s = Settings::load(&app);
+    let dir = app.path().app_local_data_dir().ok();
+    schedule::status(dir.as_deref(), &s.schedule)
+}
+
+#[tauri::command]
+async fn set_schedule(app: AppHandle, schedule: pcgx_core::schedule::Schedule) -> Result<schedule::ScheduleStatus, String> {
+    let sched = schedule.normalized();
+    let s2 = sched.clone();
+    tauri::async_runtime::spawn_blocking(move || schedule::apply(&s2)).await.map_err(|e| e.to_string())??;
+    let mut settings = Settings::load(&app);
+    settings.schedule = sched.clone();
+    settings.save(&app)?;
+    journal_simple(&app, "Lịch dọn tự động", if sched.enabled { format!("Bật lịch: {}", sched.describe()) } else { "Tắt lịch dọn tự động".into() }, vec![], 0, 0);
+    let dir = app.path().app_local_data_dir().ok();
+    Ok(schedule::status(dir.as_deref(), &sched))
+}
+
+#[tauri::command]
+fn low_disks(app: AppHandle) -> Vec<String> {
+    schedule::low_disks(Settings::load(&app).low_disk_gb)
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -979,6 +1010,9 @@ pub fn run() {
             find_previews,
             trash_previews,
             uninstall_list,
+            schedule_status,
+            set_schedule,
+            low_disks,
             uninstall_run,
             uninstall_leftovers,
             open_store_apps,

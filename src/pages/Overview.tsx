@@ -1,7 +1,8 @@
-import type { DriveInfo, SystemInfo } from "../api";
+import { useEffect, useState } from "react";
+import { api, AutoRun, DriveInfo, SystemInfo } from "../api";
 import type { ScanState } from "../App";
 import { LevelBadge } from "../components/Badge";
-import { bytes, pct } from "../format";
+import { bytes, dateTime, pct } from "../format";
 
 interface Props {
   drives: DriveInfo[];
@@ -10,10 +11,19 @@ interface Props {
   onScan: () => void;
   onAnalyze: (mount: string) => void;
   onOpenCleanup: () => void;
+  lowDiskGb: number;
 }
 
-export default function Overview({ drives, scan, info, onScan, onAnalyze, onOpenCleanup }: Props) {
+export default function Overview({ drives, scan, info, onScan, onAnalyze, onOpenCleanup, lowDiskGb }: Props) {
   const r = scan.report;
+  const [lastAuto, setLastAuto] = useState<AutoRun | null>(null);
+  useEffect(() => {
+    api
+      .scheduleStatus()
+      .then((s) => setLastAuto(s.last))
+      .catch(() => {});
+  }, []);
+  const low = lowDiskGb > 0 ? drives.filter((d) => !d.removable && d.available < lowDiskGb * 1024 ** 3) : [];
   const total = r ? r.safe.size + r.review.size + r.danger.size : 0;
   return (
     <div className="page">
@@ -35,6 +45,19 @@ export default function Overview({ drives, scan, info, onScan, onAnalyze, onOpen
           </button>
         </div>
       </header>
+
+      {low.length > 0 && (
+        <section className="alert alert-warn" role="status">
+          <span>
+            Ổ sắp đầy: {low.map((d) => `${d.mount} còn ${bytes(d.available)}`).join(", ")} (ngưỡng {lowDiskGb} GB, đổi trong Cài đặt). Anh bấm Quét nhanh hoặc Phân tích ổ đĩa để tìm chỗ giải phóng.
+          </span>
+        </section>
+      )}
+      {lastAuto && (
+        <p className="muted small">
+          Dọn tự động gần nhất {dateTime(lastAuto.at)}: {lastAuto.message}
+        </p>
+      )}
 
       <section className="drive-grid" aria-label="Ổ đĩa">
         {drives.length === 0 && <div className="card muted">Đang đọc danh sách ổ đĩa...</div>}

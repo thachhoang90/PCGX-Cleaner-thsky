@@ -86,6 +86,15 @@ export default function Help({ info }: Props) {
       </section>
 
       <section className="card">
+        <h2>Lịch dọn tự động</h2>
+        <ul className="plain stack-sm">
+          <li>Bật trong Cài đặt. Lịch chỉ dọn nhóm An toàn đã kiểm chứng, bỏ tệp mới hơn 24 giờ và cache của phần mềm đang chạy.</li>
+          <li>Lượt dọn bỏ qua khi PCGX Cleaner đang mở và hoãn khi pin dưới 40%. Mỗi lượt ghi vào Lịch sử.</li>
+          <li>Trang Tổng quan báo khi ổ còn ít chỗ hơn ngưỡng anh chọn. Trước khi gỡ PCGX Cleaner, anh tắt lịch dọn.</li>
+        </ul>
+      </section>
+
+      <section className="card">
         <h2>Tác vụ hệ thống</h2>
         {mac ? (
           <ul className="plain stack-sm">

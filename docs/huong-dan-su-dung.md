@@ -32,7 +32,7 @@ Bản này dùng cho PCGX Cleaner 1.3 trên Windows 10, 11 và macOS.
 | Tệp cứng đầu | Tìm lý do tệp không xóa được và xóa theo cách an toàn |
 | Tác vụ hệ thống | Việc cần quyền quản trị: Windows Update, DISM, Windows.old (Windows); nhật ký hệ thống, Time Machine, Full Disk Access (Mac) |
 | Lịch sử và hoàn tác | Xem từng lần dọn, khôi phục tệp đang cách ly |
-| Cài đặt | Cách xóa, số ngày cách ly, Chạy thử, chế độ chuyên gia, thư mục muốn giữ, bộ luật |
+| Cài đặt | Lịch dọn tự động, cảnh báo ổ sắp đầy, cách xóa, số ngày cách ly, Chạy thử, chế độ chuyên gia, thư mục muốn giữ, bộ luật |
 | Hướng dẫn | Tóm tắt cách dùng ngay trong app |
 
 ## 3. Dọn lần đầu
@@ -141,14 +141,23 @@ Vùng cấm thắng mọi luật, kể cả bộ luật tải về:
 
 Mọi tác vụ đều ghi vào Lịch sử, và Chạy thử cũng áp dụng.
 
-## 14. Bộ luật và cập nhật
+## 14. Lịch dọn tự động và cảnh báo ổ sắp đầy
+
+- Vào Cài đặt, mục Lịch dọn tự động, chọn hằng ngày, hằng tuần (chọn thứ) hoặc hằng tháng (ngày 1 đến 28) và giờ, rồi bật Bật lịch dọn. Đổi giờ khi lịch đang bật thì bấm Lưu lịch.
+- Windows: app tạo tác vụ "PCGX Cleaner - Don tu dong" trong Task Scheduler, chạy với quyền người dùng thường. macOS: app tạo tệp com.thsky.pcgxcleaner.autoclean.plist trong ~/Library/LaunchAgents. Tắt lịch là xóa đúng tác vụ hoặc tệp đó.
+- Mỗi lượt chỉ dọn nhóm An toàn đã kiểm chứng (bỏ nhóm mang nhãn Cần kiểm chứng và nhóm cần quyền quản trị), bỏ tệp sửa trong 24 giờ gần nhất, bỏ cache của phần mềm đang chạy. Bỏ qua khi PCGX Cleaner đang mở, hoãn khi máy chạy pin dưới 40%. Máy tắt đúng giờ hẹn thì Windows chạy bù khi máy bật lại.
+- Chạy thử cũng áp dụng cho lịch. Mỗi lượt ghi vào Lịch sử với tên Dọn tự động và hiện một thông báo của hệ điều hành.
+- Cảnh báo ổ sắp đầy: chọn ngưỡng (mặc định 10 GB, chọn Tắt để bỏ). Trang Tổng quan báo ổ dưới ngưỡng; lượt dọn theo lịch cũng báo.
+- Trước khi gỡ PCGX Cleaner, anh tắt lịch dọn để app xóa tác vụ của nó.
+
+## 15. Bộ luật và cập nhật
 
 - Cài đặt > Bộ luật cho biết đang dùng bản nào và nguồn của nó.
 - Bật "Tự kiểm tra bộ luật mới" thì mỗi ngày app kiểm một lần khi mở. Bấm "Kiểm tra ngay" để kiểm liền.
 - App chỉ nhận bộ luật có chữ ký đúng, mới hơn bản đang dùng, và không có luật nào trỏ vào vùng cấm. Chi tiết cho người quản lý kho ở docs/cap-nhat-bo-luat.md.
 - "Dùng lại bộ luật đi kèm" bỏ bản tải về.
 
-## 15. Khi có lỗi
+## 16. Khi có lỗi
 
 Ghi lại màn hình nào, bấm nút nào, thông báo gì, chụp màn hình nếu được. Lịch sử và hoàn tác cho biết app đã xóa hay cách ly những gì, và tệp cách ly khôi phục được trong số ngày giữ.
 

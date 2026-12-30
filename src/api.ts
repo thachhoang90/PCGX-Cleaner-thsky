@@ -158,6 +158,32 @@ export interface Settings {
   delete_locked_on_reboot: boolean;
   auto_update_rules: boolean;
   rules_last_check: number;
+  schedule: Schedule;
+  low_disk_gb: number;
+}
+
+export interface Schedule {
+  enabled: boolean;
+  freq: "daily" | "weekly" | "monthly";
+  weekday: number;
+  month_day: number;
+  hour: number;
+  minute: number;
+}
+
+export interface AutoRun {
+  at: number;
+  status: "done" | "dry_run" | "skipped" | "error";
+  message: string;
+  freed: number;
+  low_disk: string[];
+}
+
+export interface ScheduleStatus {
+  supported: boolean;
+  installed: boolean;
+  description: string;
+  last: AutoRun | null;
 }
 
 export interface RulesInfo {
@@ -471,6 +497,9 @@ export const api = {
   appOfPid: (pid: number) => invoke<AppGroup | null>("app_of_pid", { pid }),
   findPreviews: (dir: string) => invoke<PreviewDir[]>("find_previews", { dir }),
   trashPreviews: (paths: string[]) => invoke<TrashReport>("trash_previews", { paths }),
+  scheduleStatus: () => invoke<ScheduleStatus>("schedule_status"),
+  setSchedule: (schedule: Schedule) => invoke<ScheduleStatus>("set_schedule", { schedule }),
+  lowDisks: () => invoke<string[]>("low_disks"),
   uninstallList: () => invoke<InstalledList>("uninstall_list"),
   uninstallRun: (id: string) => invoke<LaunchResult>("uninstall_run", { id }),
   uninstallLeftovers: (id: string) => invoke<LeftoverReport>("uninstall_leftovers", { id }),

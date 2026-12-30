@@ -40,11 +40,20 @@ fn check(json: &[u8], sig: &str) -> Result<RuleSet, String> {
 
 /// Bộ luật đang dùng: bản tải về nếu còn hợp lệ, không thì bản đi kèm.
 pub fn current(app: &AppHandle) -> RuleSet {
-    if let Some((j, s)) = files(app) {
-        if let (Ok(json), Ok(sig)) = (std::fs::read(&j), std::fs::read_to_string(&s)) {
-            if let Ok(set) = check(&json, &sig) {
-                return set;
-            }
+    match app.path().app_local_data_dir() {
+        Ok(d) => current_in(&d),
+        Err(_) => builtin_rules(os_key()),
+    }
+}
+
+/// Như `current`, theo thư mục dữ liệu (dùng khi chạy không giao diện).
+pub fn current_in(data_dir: &std::path::Path) -> RuleSet {
+    let d = data_dir.join("rules");
+    let name = format!("{}.json", os_key());
+    let (j, s) = (d.join(&name), d.join(format!("{name}.sig")));
+    if let (Ok(json), Ok(sig)) = (std::fs::read(&j), std::fs::read_to_string(&s)) {
+        if let Ok(set) = check(&json, &sig) {
+            return set;
         }
     }
     builtin_rules(os_key())
