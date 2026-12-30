@@ -70,7 +70,7 @@ export default function Help({ info }: Props) {
       <section className="card">
         <h2>Khởi động cùng máy, tệp cứng đầu, rác CapCut và Adobe</h2>
         <ul className="plain stack-sm">
-          <li>Khởi động cùng máy (Windows): tắt giống Task Manager, mục vẫn còn và bật lại được. Có hiệu lực từ lần đăng nhập sau.</li>
+          <li>Khởi động cùng máy: Windows tắt giống Task Manager, Mac tắt LaunchAgent của tài khoản anh. Mục vẫn còn và bật lại được. Có hiệu lực từ lần đăng nhập sau.</li>
           <li>Tệp cứng đầu: chọn tệp, app cho biết phần mềm nào đang giữ, đóng phần mềm đó rồi chuyển tệp vào thùng rác.</li>
           <li>Rác CapCut và Adobe chỉ dọn khi phần mềm đó đã đóng. Dự án và tệp tự lưu luôn được giữ. Bản xem trước cạnh dự án: cuối trang Dọn rác.</li>
         </ul>
@@ -79,9 +79,10 @@ export default function Help({ info }: Props) {
       <section className="card">
         <h2>Gỡ phần mềm</h2>
         <ul className="plain stack-sm">
-          <li>Windows: app mở trình gỡ của chính phần mềm, anh làm theo các bước của nó. App không gỡ ngầm.</li>
+          <li>Windows: app mở trình gỡ của chính phần mềm, anh làm theo các bước của nó. App không gỡ ngầm. Mac: app chuyển gói ứng dụng vào Thùng rác, hoặc mở trình gỡ riêng nếu có.</li>
           <li>Gỡ xong, app liệt kê thư mục còn sót mang đúng tên phần mềm. Anh bỏ chọn mục muốn giữ, phần còn lại vào thùng rác.</li>
-          <li>Phần còn sót trong Program Files, ProgramData và khóa sổ đăng ký chỉ được liệt kê, app không xóa.</li>
+          <li>Phần còn sót trong Program Files, ProgramData, ~/Library/Preferences và khóa sổ đăng ký chỉ được liệt kê, app không xóa.</li>
+          <li>Cuối trang Dọn rác còn có Bộ cài cũ trong Downloads và Thùng rác của từng ổ.</li>
         </ul>
       </section>
 

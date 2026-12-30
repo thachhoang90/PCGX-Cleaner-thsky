@@ -5,7 +5,9 @@ import { LevelBadge } from "../components/Badge";
 import CleanDialog from "../components/CleanDialog";
 import PathCrumbs, { relativeTo } from "../components/PathCrumbs";
 import { useJobReporter } from "../jobs";
+import OldInstallers from "../components/OldInstallers";
 import ProjectPreviews from "../components/ProjectPreviews";
+import RecycleBins from "../components/RecycleBins";
 import { bytes, date, num } from "../format";
 
 const GROUP_LABEL: Record<string, string> = {
@@ -222,6 +224,8 @@ export default function Cleanup({ scan, onScan, info, settings, onOpenApps }: Pr
         </>
       )}
       <ProjectPreviews settings={settings} />
+      <OldInstallers settings={settings} />
+      <RecycleBins settings={settings} />
     </div>
   );
 }

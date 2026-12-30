@@ -78,9 +78,70 @@ pub fn hint(exe: &str) -> Option<&'static str> {
     None
 }
 
+/// Đọc kết quả `launchctl print-disabled gui/<uid>`: nhãn và cờ đang tắt.
+/// Dạng mới: `"nhãn" => disabled` hoặc `=> enabled`; dạng cũ: `=> true` hoặc `=> false`.
+pub fn parse_launchctl_disabled(text: &str) -> std::collections::HashMap<String, bool> {
+    let mut out = std::collections::HashMap::new();
+    for line in text.lines() {
+        let Some((l, r)) = line.split_once("=>") else { continue };
+        let label = l.trim().trim_matches('"').to_string();
+        if label.is_empty() || label.contains(' ') {
+            continue;
+        }
+        match r.trim().trim_end_matches(',') {
+            "disabled" | "true" => {
+                out.insert(label, true);
+            }
+            "enabled" | "false" => {
+                out.insert(label, false);
+            }
+            _ => {}
+        }
+    }
+    out
+}
+
+/// Nhãn gợi ý cho mục khởi động trên Mac.
+pub fn mac_hint(label: &str, program: &str) -> Option<&'static str> {
+    use crate::procs::{protection, Os, Protection};
+    let l = label.to_lowercase();
+    let p = program.to_lowercase();
+    if l.starts_with("com.apple.") || p.starts_with("/system/") || p.starts_with("/usr/libexec/") {
+        return Some("Nên giữ: thành phần của macOS");
+    }
+    match protection(Os::Mac, program, "", None, None) {
+        Some(Protection::Security) => return Some("Nên giữ: phần mềm bảo mật"),
+        Some(Protection::Driver) => return Some("Nên giữ: tiện ích trình điều khiển phần cứng"),
+        _ => {}
+    }
+    if let Some(h) = crate::procs::keep_hint(program) {
+        return Some(if h.starts_with("Bộ gõ") { "Nên giữ: bộ gõ tiếng Việt" } else { "Nên giữ: đồng bộ đám mây" });
+    }
+    if p.starts_with("/tmp/") || p.starts_with("/private/tmp/") || p.contains("/library/caches/") {
+        return Some("Cần xem kỹ: chạy từ thư mục tạm, có thể là phần mềm không mong muốn");
+    }
+    if l.contains("update") || p.contains("update") {
+        return Some("Có thể tắt: trình cập nhật");
+    }
+    None
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn mac_launchctl() {
+        let t = "disabled services = {\n\t\"com.google.keystone.agent\" => disabled\n\t\"com.foo.helper\" => enabled\n\t\"com.old\" => true\n}\n";
+        let m = parse_launchctl_disabled(t);
+        assert_eq!(m.get("com.google.keystone.agent"), Some(&true));
+        assert_eq!(m.get("com.foo.helper"), Some(&false));
+        assert_eq!(m.get("com.old"), Some(&true));
+        assert_eq!(m.len(), 3);
+        assert!(mac_hint("com.apple.x", "/System/Library/x").unwrap().starts_with("Nên giữ"));
+        assert_eq!(mac_hint("com.google.keystone.agent", "/Users/a/Library/Google/GoogleSoftwareUpdate/x/Contents/MacOS/GoogleSoftwareUpdateAgent"), Some("Có thể tắt: trình cập nhật"));
+        assert!(mac_hint("x", "/private/tmp/a").unwrap().starts_with("Cần xem kỹ"));
+    }
 
     #[test]
     fn parses_commands() {

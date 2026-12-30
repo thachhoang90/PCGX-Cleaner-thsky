@@ -49,12 +49,12 @@ pub fn was_found(path: &str) -> bool {
     FOUND.lock().unwrap().as_ref().map(|s| s.contains(path)).unwrap_or(false)
 }
 
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_os = "macos")))]
 pub fn list() -> AppsList {
     AppsList { supported: false, ..Default::default() }
 }
 
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_os = "macos")))]
 pub fn launch(_id: &str) -> Result<InstalledApp, String> {
     Err("Hệ điều hành này chưa được hỗ trợ.".into())
 }
@@ -64,13 +64,187 @@ pub fn open_store_settings() -> Result<(), String> {
     Err("Chỉ có trên Windows.".into())
 }
 
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_os = "macos")))]
 pub fn leftovers(_a: &InstalledApp, _prot: &pcgx_core::Protector) -> LeftoverReport {
     LeftoverReport::default()
 }
 
 #[cfg(windows)]
 pub use win::{launch, leftovers, list, open_store_settings};
+
+#[cfg(target_os = "macos")]
+pub use mac::{launch, leftovers, list};
+
+/// macOS: gỡ là chuyển gói .app vào Thùng rác (ứng dụng phải đã đóng). Ứng dụng nằm trong thư mục con
+/// có trình gỡ riêng thì chỉ mở trình gỡ đó. Phần còn sót tìm theo mã định danh gói trong ~/Library.
+#[cfg(target_os = "macos")]
+mod mac {
+    use super::*;
+    use pcgx_core::uninstall::{leftovers_mac, mac_bundle_removable};
+    use std::path::{Path, PathBuf};
+
+    fn home() -> PathBuf {
+        PathBuf::from(std::env::var_os("HOME").unwrap_or_default())
+    }
+
+    fn info(bundle: &Path) -> Option<InstalledApp> {
+        let v: plist::Value = plist::from_file(bundle.join("Contents/Info.plist")).ok()?;
+        let d = v.as_dictionary()?;
+        let get = |k: &str| d.get(k).and_then(|x| x.as_string()).unwrap_or("").to_string();
+        let stem = bundle.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
+        let name = [get("CFBundleDisplayName"), get("CFBundleName"), stem].into_iter().find(|n| !n.trim().is_empty()).unwrap_or_default();
+        let bundle_id = get("CFBundleIdentifier");
+        let date = std::fs::metadata(bundle)
+            .and_then(|m| m.modified())
+            .ok()
+            .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+            .map(|d| ymd(d.as_secs() as i64))
+            .unwrap_or_default();
+        let parent = bundle.parent().map(|p| p.to_path_buf()).unwrap_or_default();
+        let nested = parent != Path::new("/Applications") && parent != home().join("Applications");
+        // Thư mục con có trình gỡ riêng (thường là bộ phần mềm lớn): dùng trình gỡ đó.
+        let uninstaller = if nested {
+            std::fs::read_dir(&parent).ok().and_then(|rd| {
+                rd.flatten().map(|e| e.path()).find(|p| {
+                    let n = p.file_name().map(|n| n.to_string_lossy().to_lowercase()).unwrap_or_default();
+                    n.ends_with(".app") && (n.contains("uninstall") || n.contains("gỡ"))
+                })
+            })
+        } else {
+            None
+        };
+        Some(InstalledApp {
+            id: bundle.to_string_lossy().into_owned(),
+            name,
+            publisher: String::new(),
+            version: get("CFBundleShortVersionString"),
+            install_date: date,
+            size: 0,
+            install_location: bundle.to_string_lossy().into_owned(),
+            uninstall: uninstaller.as_ref().map(|u| u.to_string_lossy().into_owned()).unwrap_or_else(|| bundle.to_string_lossy().into_owned()),
+            scope: if bundle.starts_with(home()) { "user".into() } else { "machine".into() },
+            no_remove: bundle_id.to_lowercase().starts_with("com.apple.") || (nested && uninstaller.is_none()),
+            bundle_id,
+            system_component: false,
+            is_update: false,
+        })
+    }
+
+    fn ymd(secs: i64) -> String {
+        // Đổi giây sang ngày theo lịch Gregory (UTC), đủ cho cột Ngày cài.
+        let days = secs.div_euclid(86_400);
+        let z = days + 719_468;
+        let era = z.div_euclid(146_097);
+        let doe = z - era * 146_097;
+        let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+        let y = yoe + era * 400;
+        let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+        let mp = (5 * doy + 2) / 153;
+        let d = doy - (153 * mp + 2) / 5 + 1;
+        let m = if mp < 10 { mp + 3 } else { mp - 9 };
+        let y = if m <= 2 { y + 1 } else { y };
+        format!("{y:04}{m:02}{d:02}")
+    }
+
+    fn bundles() -> Vec<PathBuf> {
+        let mut out = vec![];
+        for root in [PathBuf::from("/Applications"), home().join("Applications")] {
+            let Ok(rd) = std::fs::read_dir(&root) else { continue };
+            for e in rd.flatten() {
+                let p = e.path();
+                let is_app = p.extension().and_then(|x| x.to_str()) == Some("app");
+                if is_app {
+                    out.push(p);
+                } else if e.file_type().map(|t| t.is_dir() && !t.is_symlink()).unwrap_or(false) {
+                    if let Ok(sub) = std::fs::read_dir(&p) {
+                        out.extend(sub.flatten().map(|s| s.path()).filter(|s| s.extension().and_then(|x| x.to_str()) == Some("app")));
+                    }
+                }
+            }
+        }
+        out
+    }
+
+    fn size_of(p: &Path) -> u64 {
+        let mut total = 0;
+        let mut stack = vec![p.to_path_buf()];
+        while let Some(d) = stack.pop() {
+            let Ok(rd) = std::fs::read_dir(&d) else { continue };
+            for e in rd.flatten() {
+                let Ok(ft) = e.file_type() else { continue };
+                if ft.is_dir() {
+                    stack.push(e.path());
+                } else if ft.is_file() {
+                    total += e.metadata().map(|m| m.len()).unwrap_or(0);
+                }
+            }
+        }
+        total
+    }
+
+    pub fn list() -> AppsList {
+        let mut apps: Vec<InstalledApp> = bundles().iter().filter_map(|b| info(b)).collect();
+        // Đo dung lượng song song, mỗi luồng một phần danh sách.
+        let n = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(4).min(8);
+        let chunk = apps.len().div_ceil(n).max(1);
+        std::thread::scope(|sc| {
+            for part in apps.chunks_mut(chunk) {
+                sc.spawn(move || {
+                    for a in part {
+                        a.size = size_of(Path::new(&a.install_location));
+                    }
+                });
+            }
+        });
+        apps.retain(|a| !a.bundle_id.to_lowercase().starts_with("com.apple."));
+        apps.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()));
+        AppsList {
+            supported: true,
+            apps,
+            notes: vec!["Ứng dụng của Apple không có trong danh sách. Ứng dụng nằm trong thư mục con và có trình gỡ riêng thì app mở trình gỡ đó.".into()],
+        }
+    }
+
+    fn is_running(bundle: &Path) -> bool {
+        let mut sys = sysinfo::System::new();
+        sys.refresh_processes(sysinfo::ProcessesToUpdate::All, true);
+        sys.processes().values().any(|p| p.exe().map(|e| e.starts_with(bundle)).unwrap_or(false))
+    }
+
+    pub fn launch(id: &str) -> Result<InstalledApp, String> {
+        let bundle = PathBuf::from(id);
+        if !bundles().contains(&bundle) {
+            return Err("Không còn thấy ứng dụng này trong thư mục Applications.".into());
+        }
+        let a = info(&bundle).ok_or("Không đọc được thông tin ứng dụng.")?;
+        if a.uninstall != a.install_location {
+            // Có trình gỡ riêng: mở nó, anh làm theo các bước của nó.
+            std::process::Command::new("/usr/bin/open").arg(&a.uninstall).status().map_err(|e| e.to_string())?;
+            remember_launch(&a);
+            return Ok(a);
+        }
+        if a.no_remove {
+            return Err("Ứng dụng này nằm trong thư mục con và không có trình gỡ riêng, hoặc là ứng dụng của Apple. PCGX Cleaner không gỡ.".into());
+        }
+        mac_bundle_removable(&bundle, &a.bundle_id, &home())?;
+        if is_running(&bundle) {
+            return Err(format!("{} đang mở. Anh thoát ứng dụng (hoặc đóng ở trang Ứng dụng chạy ngầm) rồi bấm Gỡ lại.", a.name));
+        }
+        trash::delete(&bundle).map_err(|e| format!("Chưa chuyển được vào Thùng rác: {e}"))?;
+        remember_launch(&a);
+        Ok(a)
+    }
+
+    pub fn leftovers(a: &InstalledApp, prot: &pcgx_core::Protector) -> LeftoverReport {
+        if Path::new(&a.install_location).exists() {
+            return LeftoverReport { still_installed: true, ..Default::default() };
+        }
+        let others: Vec<InstalledApp> = bundles().iter().filter_map(|b| info(b)).collect();
+        let items = leftovers_mac(a, &home().join("Library"), &others, prot);
+        remember_found(&items);
+        LeftoverReport { still_installed: false, items, registry: vec![] }
+    }
+}
 
 #[cfg(windows)]
 mod win {

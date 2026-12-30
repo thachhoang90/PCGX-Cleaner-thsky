@@ -131,7 +131,7 @@ export default function Uninstall({ info, settings, active }: Props) {
         <header className="page-head">
           <div>
             <h1>Gỡ phần mềm</h1>
-            <p className="muted">{isMac ? "Bản Mac của trang này nằm trong bản 1.6." : "Hệ điều hành này chưa được hỗ trợ."}</p>
+            <p className="muted">Hệ điều hành này chưa được hỗ trợ.</p>
           </div>
         </header>
       </div>
@@ -340,9 +340,14 @@ export default function Uninstall({ info, settings, active }: Props) {
           <div className="modal" role="dialog" aria-modal="true" aria-labelledby="un-title">
             <h2 id="un-title">Gỡ {confirm.name}?</h2>
             <ol className="steps">
-              {isMac ? (
+              {isMac && confirm.uninstall !== confirm.install_location ? (
                 <>
-                  <li>App đóng ứng dụng nếu đang mở, rồi chuyển gói ứng dụng vào Thùng rác. Lấy lại được cho tới khi anh dọn Thùng rác.</li>
+                  <li>{confirm.name} có trình gỡ riêng. App mở trình gỡ đó, anh làm theo các bước của nó.</li>
+                  <li>Gỡ xong, app tìm phần còn sót trong Library để anh xem và chọn.</li>
+                </>
+              ) : isMac ? (
+                <>
+                  <li>Anh thoát ứng dụng trước nếu đang mở. App chuyển gói ứng dụng vào Thùng rác, lấy lại được cho tới khi anh dọn Thùng rác.</li>
                   <li>Dữ liệu và cài đặt của ứng dụng trong Library chưa bị đụng tới. App liệt kê để anh chọn ở bước sau.</li>
                 </>
               ) : (
@@ -358,7 +363,7 @@ export default function Uninstall({ info, settings, active }: Props) {
                 Hủy
               </button>
               <button type="button" className="btn btn-primary" onClick={() => start(confirm)}>
-                {isMac ? "Chuyển vào Thùng rác" : "Mở trình gỡ"}
+                {isMac && confirm.uninstall === confirm.install_location ? "Chuyển vào Thùng rác" : "Mở trình gỡ"}
               </button>
             </div>
           </div>

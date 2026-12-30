@@ -412,6 +412,22 @@ export interface LaunchResult {
   app: InstalledApp | null;
 }
 
+export interface OldInstaller {
+  path: string;
+  name: string;
+  size: number;
+  modified: number;
+  archive: boolean;
+}
+
+export interface RecycleBin {
+  root: string;
+  label: string;
+  size: number;
+  items: number;
+  readable: boolean;
+}
+
 export interface Leftover {
   path: string;
   size: number;
@@ -431,7 +447,7 @@ export interface StartupItem {
   name: string;
   command: string;
   exe: string;
-  source: "run" | "run32" | "startup_folder" | "runonce" | "task" | "service";
+  source: "run" | "run32" | "startup_folder" | "runonce" | "task" | "service" | "launch_agent" | "launch_daemon";
   scope: "user" | "machine";
   location: string;
   enabled: boolean;
@@ -499,6 +515,11 @@ export const api = {
   trashPreviews: (paths: string[]) => invoke<TrashReport>("trash_previews", { paths }),
   scheduleStatus: () => invoke<ScheduleStatus>("schedule_status"),
   setSchedule: (schedule: Schedule) => invoke<ScheduleStatus>("set_schedule", { schedule }),
+  oldInstallers: () => invoke<OldInstaller[]>("old_installers"),
+  trashInstallers: (paths: string[]) => invoke<TrashReport>("trash_installers", { paths }),
+  recycleBins: () => invoke<RecycleBin[]>("recycle_bins"),
+  emptyBin: (root: string) => invoke<string>("empty_bin", { root }),
+  openLoginItems: () => invoke<void>("open_login_items"),
   lowDisks: () => invoke<string[]>("low_disks"),
   uninstallList: () => invoke<InstalledList>("uninstall_list"),
   uninstallRun: (id: string) => invoke<LaunchResult>("uninstall_run", { id }),

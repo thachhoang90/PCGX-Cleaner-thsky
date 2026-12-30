@@ -13,6 +13,7 @@ pub mod env;
 pub mod fastwalk;
 pub mod fsmeta;
 pub mod history;
+pub mod installers;
 pub mod model;
 pub mod previews;
 pub mod procs;

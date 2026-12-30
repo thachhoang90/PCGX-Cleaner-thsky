@@ -21,6 +21,7 @@ mod elevation;
 mod procs;
 mod locks;
 mod startup;
+mod bins;
 mod schedule;
 mod uninstall;
 mod settings;
@@ -968,8 +969,105 @@ async fn set_schedule(app: AppHandle, schedule: pcgx_core::schedule::Schedule) -
 }
 
 #[tauri::command]
+fn open_login_items() -> Result<(), String> {
+    startup::open_login_items()
+}
+
+#[tauri::command]
 fn low_disks(app: AppHandle) -> Vec<String> {
     schedule::low_disks(Settings::load(&app).low_disk_gb)
+}
+
+fn downloads_dir() -> Option<PathBuf> {
+    let home = std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" })?;
+    Some(PathBuf::from(home).join("Downloads"))
+}
+
+#[tauri::command]
+async fn old_installers() -> Result<Vec<pcgx_core::installers::OldInstaller>, String> {
+    let Some(dl) = downloads_dir() else { return Ok(vec![]) };
+    tauri::async_runtime::spawn_blocking(move || pcgx_core::installers::find_old_installers(&dl, pcgx_core::fsmeta::now_secs()))
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn trash_installers(app: AppHandle, paths: Vec<String>) -> Result<TrashReport, String> {
+    let prot = user_protector(&app);
+    let dry = Settings::load(&app).dry_run;
+    let dl = downloads_dir().ok_or("Không tìm thấy thư mục Downloads.")?;
+    let (rep, entries) = tauri::async_runtime::spawn_blocking(move || {
+        let now = pcgx_core::fsmeta::now_secs();
+        let mut rep = TrashReport { trashed: 0, trashed_size: 0, refused: vec![] };
+        let mut entries = vec![];
+        for p in paths {
+            let path = PathBuf::from(&p);
+            if let Err(reason) = pcgx_core::installers::installer_trash_allowed(&path, &dl, now, &prot) {
+                rep.refused.push(Refused { path: p, reason });
+                continue;
+            }
+            let size = std::fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
+            if dry {
+                rep.trashed += 1;
+                rep.trashed_size += size;
+                continue;
+            }
+            match trash::delete(&path) {
+                Ok(()) => {
+                    rep.trashed += 1;
+                    rep.trashed_size += size;
+                    entries.push(JournalEntry { rule_id: "old_installers".into(), path: p, size, action: Action::Trashed, restored: false, purged: false });
+                }
+                Err(e) => rep.refused.push(Refused { path: p, reason: format!("Không chuyển được: {e}") }),
+            }
+        }
+        (rep, entries)
+    })
+    .await
+    .map_err(|e| e.to_string())?;
+    if !entries.is_empty() {
+        journal_simple(&app, "Bộ cài cũ trong Downloads", format!("Chuyển {} bộ cài vào thùng rác", entries.len()), entries, rep.trashed_size, 0);
+    }
+    Ok(rep)
+}
+
+#[tauri::command]
+async fn recycle_bins() -> Result<Vec<bins::Bin>, String> {
+    tauri::async_runtime::spawn_blocking(bins::list).await.map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn empty_bin(app: AppHandle, root: String) -> Result<String, String> {
+    let r2 = root.clone();
+    let bin = tauri::async_runtime::spawn_blocking(move || bins::list().into_iter().find(|b| b.root == r2)).await.map_err(|e| e.to_string())?;
+    let bin = bin.ok_or("Không thấy thùng rác này.")?;
+    if Settings::load(&app).dry_run {
+        return Ok(format!("Chạy thử: lẽ ra đã dọn {} ({} mục).", bin.label, bin.items));
+    }
+    let r3 = root.clone();
+    tauri::async_runtime::spawn_blocking(move || bins::empty(&r3)).await.map_err(|e| e.to_string())??;
+    let now = pcgx_core::fsmeta::now_secs();
+    if let Ok(st) = store(&app) {
+        let _ = st.save(&Session {
+            id: pcgx_core::clean::new_session_id(now),
+            started_at: now,
+            finished_at: now,
+            dry_run: false,
+            deleted_size: bin.size,
+            deleted_count: bin.items,
+            quarantined_size: 0,
+            quarantined_count: 0,
+            skipped_count: 0,
+            trashed_size: 0,
+            trashed_count: 0,
+            reboot_count: 0,
+            reboot_size: 0,
+            task: Some("Dọn thùng rác".into()),
+            note: Some(bin.label.clone()),
+            entries: vec![],
+        });
+    }
+    Ok(format!("Đã dọn {} ({} mục).", bin.label, bin.items))
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -1013,6 +1111,11 @@ pub fn run() {
             schedule_status,
             set_schedule,
             low_disks,
+            open_login_items,
+            old_installers,
+            trash_installers,
+            recycle_bins,
+            empty_bin,
             uninstall_run,
             uninstall_leftovers,
             open_store_apps,

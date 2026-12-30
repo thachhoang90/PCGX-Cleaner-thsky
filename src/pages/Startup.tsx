@@ -17,6 +17,8 @@ const SOURCE_LABEL: Record<StartupItem["source"], string> = {
   runonce: "Chạy một lần (RunOnce)",
   task: "Task Scheduler",
   service: "Dịch vụ",
+  launch_agent: "LaunchAgent",
+  launch_daemon: "LaunchDaemon",
 };
 
 export default function Startup({ info, settings, active }: Props) {
@@ -39,16 +41,17 @@ export default function Startup({ info, settings, active }: Props) {
   }, []);
 
   useEffect(() => {
-    if (active && !report && info?.os === "windows") refresh();
+    if (active && !report && (info?.os === "windows" || info?.os === "macos")) refresh();
   }, [active, report, info, refresh]);
 
-  if (info && info.os !== "windows") {
+  const isMac = info?.os === "macos";
+  if (info && !isMac && info.os !== "windows") {
     return (
       <div className="page">
         <header className="page-head">
           <div>
             <h1>Khởi động cùng máy</h1>
-            <p className="muted">Bản Mac của trang này nằm trong kế hoạch bản 1.6. Hiện anh xem và tắt mục khởi động trong System Settings, mục General, Login Items.</p>
+            <p className="muted">Hệ điều hành này chưa được hỗ trợ.</p>
           </div>
         </header>
       </div>
@@ -71,9 +74,9 @@ export default function Startup({ info, settings, active }: Props) {
 
   const items = report?.items ?? [];
   const groups: Record<View, StartupItem[]> = {
-    apps: items.filter((i) => ["run", "run32", "startup_folder", "runonce"].includes(i.source)),
+    apps: items.filter((i) => ["run", "run32", "startup_folder", "runonce", "launch_agent"].includes(i.source)),
     tasks: items.filter((i) => i.source === "task"),
-    services: items.filter((i) => i.source === "service"),
+    services: items.filter((i) => i.source === "service" || i.source === "launch_daemon"),
   };
   const list = [...groups[view]].sort((a, b) => Number(b.enabled) - Number(a.enabled) || a.name.localeCompare(b.name));
   const enabledCount = groups.apps.filter((i) => i.enabled).length;
@@ -84,12 +87,21 @@ export default function Startup({ info, settings, active }: Props) {
         <div>
           <h1>Khởi động cùng máy</h1>
           <p className="muted">
-            Phần mềm tự chạy khi anh đăng nhập Windows. Tắt ở đây giống tắt trong Task Manager: mục vẫn còn, bật lại được bất cứ lúc nào, phần mềm không bị gỡ.
+            {isMac
+              ? "Phần mềm tự chạy khi anh đăng nhập Mac. Tắt LaunchAgent của tài khoản anh ở đây giống lệnh launchctl disable: tệp vẫn còn, bật lại được bất cứ lúc nào."
+              : "Phần mềm tự chạy khi anh đăng nhập Windows. Tắt ở đây giống tắt trong Task Manager: mục vẫn còn, bật lại được bất cứ lúc nào, phần mềm không bị gỡ."}
           </p>
         </div>
-        <button type="button" className="btn" onClick={refresh} disabled={loading}>
-          {loading ? "Đang đọc..." : "Làm mới"}
-        </button>
+        <div className="row-gap">
+          {isMac && (
+            <button type="button" className="btn" onClick={() => api.openLoginItems().catch((e) => setError(String(e)))}>
+              Mở Login Items
+            </button>
+          )}
+          <button type="button" className="btn" onClick={refresh} disabled={loading}>
+            {loading ? "Đang đọc..." : "Làm mới"}
+          </button>
+        </div>
       </header>
 
       {settings?.dry_run && (
@@ -97,7 +109,7 @@ export default function Startup({ info, settings, active }: Props) {
           <span>Đang bật Chạy thử trong Cài đặt: app chỉ báo lẽ ra sẽ bật, tắt gì, không đổi mục nào.</span>
         </section>
       )}
-      {report && !report.elevated && (
+      {report && !report.elevated && !isMac && (
         <section className="alert alert-warn">
           <span>App đang chạy quyền người dùng thường: chỉ bật, tắt được mục của tài khoản anh. Mục áp dụng cho cả máy cần mở lại app với quyền quản trị (trang Tác vụ hệ thống).</span>
         </section>
@@ -123,9 +135,10 @@ export default function Startup({ info, settings, active }: Props) {
           [
             ["apps", `Ứng dụng (${enabledCount} đang bật / ${groups.apps.length})`],
             ["tasks", `Tác vụ khi đăng nhập (${groups.tasks.length})`],
-            ["services", `Dịch vụ tự khởi động (${groups.services.length})`],
+            ["services", isMac ? `LaunchDaemon của cả máy (${groups.services.length})` : `Dịch vụ tự khởi động (${groups.services.length})`],
           ] as [View, string][]
-        ).map(([k, label]) => (
+        )
+          .filter(([k]) => !(isMac && k === "tasks")).map(([k, label]) => (
           <button key={k} type="button" role="tab" aria-selected={view === k} className={`chip${view === k ? " on" : ""}`} onClick={() => setView(k)}>
             {label}
           </button>
@@ -135,9 +148,15 @@ export default function Startup({ info, settings, active }: Props) {
       <section className="card table-card">
         <div className="table-head">
           <span className="small muted">
-            {view === "apps" && "Bật, tắt được mục trong Run và thư mục Startup. Mục RunOnce chỉ chạy một lần nên chỉ để xem."}
+            {view === "apps" &&
+              (isMac
+                ? "Bật, tắt được LaunchAgent trong ~/Library/LaunchAgents. Mục trong /Library/LaunchAgents áp dụng cho cả máy nên chỉ để xem."
+                : "Bật, tắt được mục trong Run và thư mục Startup. Mục RunOnce chỉ chạy một lần nên chỉ để xem.")}
             {view === "tasks" && "Tác vụ của phần mềm khác (không gồm tác vụ của Microsoft) chạy khi đăng nhập. Bản này chỉ để xem; muốn tắt thì mở Task Scheduler."}
-            {view === "services" && "Dịch vụ tự khởi động nằm ngoài thư mục Windows. Chỉ để xem; tắt nhầm dịch vụ có thể làm hỏng phần mềm, nên app không cho tắt."}
+            {view === "services" &&
+              (isMac
+                ? "LaunchDaemon chạy với quyền hệ thống cho cả máy. Chỉ để xem; tắt nhầm có thể làm hỏng phần mềm."
+                : "Dịch vụ tự khởi động nằm ngoài thư mục Windows. Chỉ để xem; tắt nhầm dịch vụ có thể làm hỏng phần mềm, nên app không cho tắt.")}
           </span>
         </div>
         <div className="table-scroll">
@@ -164,6 +183,7 @@ export default function Startup({ info, settings, active }: Props) {
                   <td className="small">
                     {SOURCE_LABEL[it.source]}
                     <div className="muted">{it.scope === "machine" ? "Cả máy" : "Tài khoản của anh"}</div>
+                    {isMac && it.location && <PathCrumbs path={it.location} compact />}
                   </td>
                   <td>{it.enabled ? <span className="badge badge-safe">Bật</span> : <span className="badge badge-protected">Tắt</span>}</td>
                   <td>

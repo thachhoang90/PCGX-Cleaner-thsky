@@ -2551,7 +2551,7 @@ dependencies = [
 
 [[package]]
 name = "pcgx-cleaner"
-version = "1.5.0"
+version = "1.6.0"
 dependencies = [
  "libc",
  "pcgx-core",
@@ -2572,7 +2572,7 @@ dependencies = [
 
 [[package]]
 name = "pcgx-core"
-version = "1.5.0"
+version = "1.6.0"
 dependencies = [
  "base64 0.22.1",
  "blake3",

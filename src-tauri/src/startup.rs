@@ -31,14 +31,148 @@ pub struct StartupReport {
     pub notes: Vec<String>,
 }
 
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_os = "macos")))]
 pub fn list(elevated: bool) -> StartupReport {
     StartupReport { supported: false, items: vec![], elevated, notes: vec![] }
 }
 
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_os = "macos")))]
 pub fn set_enabled(_id: &str, _enabled: bool, _elevated: bool) -> Result<String, String> {
-    Err("Bản này mới quản lý khởi động cùng máy trên Windows. Bản Mac nằm trong kế hoạch bản 1.6.".into())
+    Err("Hệ điều hành này chưa được hỗ trợ.".into())
+}
+
+#[cfg(not(target_os = "macos"))]
+pub fn open_login_items() -> Result<(), String> {
+    Err("Chỉ có trên Mac.".into())
+}
+
+#[cfg(target_os = "macos")]
+pub use mac::{list, open_login_items, set_enabled};
+
+/// macOS: LaunchAgent của người dùng bật, tắt được bằng `launchctl disable/enable gui/<uid>/<nhãn>`
+/// (không cần quyền quản trị, không xóa tệp). LaunchAgent và LaunchDaemon của cả máy chỉ để xem.
+/// Login Items và Background Items do System Settings quản lý: app mở đúng trang đó.
+#[cfg(target_os = "macos")]
+mod mac {
+    use super::*;
+    use pcgx_core::startup::{mac_hint, parse_launchctl_disabled};
+    use std::collections::HashSet;
+    use std::path::{Path, PathBuf};
+
+    fn uid() -> u32 {
+        unsafe { libc::getuid() }
+    }
+
+    fn home() -> PathBuf {
+        PathBuf::from(std::env::var_os("HOME").unwrap_or_default())
+    }
+
+    fn disabled_map() -> std::collections::HashMap<String, bool> {
+        std::process::Command::new("/bin/launchctl")
+            .args(["print-disabled", &format!("gui/{}", uid())])
+            .output()
+            .map(|o| parse_launchctl_disabled(&String::from_utf8_lossy(&o.stdout)))
+            .unwrap_or_default()
+    }
+
+    struct Agent {
+        label: String,
+        program: String,
+        plist_disabled: bool,
+    }
+
+    fn read_agent(p: &Path) -> Option<Agent> {
+        let v: plist::Value = plist::from_file(p).ok()?;
+        let d = v.as_dictionary()?;
+        let label = d.get("Label")?.as_string()?.to_string();
+        let program = d
+            .get("Program")
+            .and_then(|x| x.as_string())
+            .map(str::to_string)
+            .or_else(|| d.get("ProgramArguments").and_then(|a| a.as_array()).and_then(|a| a.first()).and_then(|x| x.as_string()).map(str::to_string))
+            .unwrap_or_default();
+        let plist_disabled = d.get("Disabled").and_then(|x| x.as_boolean()).unwrap_or(false);
+        Some(Agent { label, program, plist_disabled })
+    }
+
+    fn running() -> HashSet<String> {
+        let mut sys = sysinfo::System::new();
+        sys.refresh_processes(sysinfo::ProcessesToUpdate::All, true);
+        sys.processes().values().filter_map(|p| p.exe().map(|e| e.to_string_lossy().into_owned())).collect()
+    }
+
+    fn user_dir() -> PathBuf {
+        home().join("Library/LaunchAgents")
+    }
+
+    pub fn list(elevated: bool) -> StartupReport {
+        let disabled = disabled_map();
+        let run = running();
+        let mut rep = StartupReport { supported: true, elevated, ..Default::default() };
+        let sources: [(PathBuf, &str, &str, bool); 3] = [
+            (user_dir(), "launch_agent", "user", true),
+            (PathBuf::from("/Library/LaunchAgents"), "launch_agent", "machine", false),
+            (PathBuf::from("/Library/LaunchDaemons"), "launch_daemon", "machine", false),
+        ];
+        for (dir, source, scope, toggle) in sources {
+            let Ok(rd) = std::fs::read_dir(&dir) else { continue };
+            for e in rd.flatten() {
+                let p = e.path();
+                if p.extension().and_then(|x| x.to_str()) != Some("plist") {
+                    continue;
+                }
+                let Some(a) = read_agent(&p) else { continue };
+                let enabled = !disabled.get(&a.label).copied().unwrap_or(a.plist_disabled);
+                rep.items.push(StartupItem {
+                    id: format!("{source}|{scope}|{}", a.label),
+                    name: a.label.clone(),
+                    command: a.program.clone(),
+                    exe: a.program.clone(),
+                    source: source.into(),
+                    scope: scope.into(),
+                    location: p.to_string_lossy().into_owned(),
+                    enabled,
+                    can_toggle: toggle,
+                    needs_admin: false,
+                    hint: mac_hint(&a.label, &a.program).map(str::to_string),
+                    running: !a.program.is_empty() && run.contains(&a.program),
+                });
+            }
+        }
+        rep.notes.push("Mục trong Login Items và Background Items của System Settings do macOS quản lý, app khác không bật, tắt được. Bấm Mở Login Items để xem và tắt ở đó.".into());
+        rep
+    }
+
+    pub fn set_enabled(id: &str, enabled: bool, _elevated: bool) -> Result<String, String> {
+        let mut parts = id.splitn(3, '|');
+        let (source, scope, label) = (parts.next().unwrap_or(""), parts.next().unwrap_or(""), parts.next().unwrap_or(""));
+        if source != "launch_agent" || scope != "user" || label.is_empty() {
+            return Err("Mục này chỉ để xem.".into());
+        }
+        // Chỉ nhận nhãn của một tệp đang có trong ~/Library/LaunchAgents.
+        let found = std::fs::read_dir(user_dir())
+            .map_err(|e| e.to_string())?
+            .flatten()
+            .filter_map(|e| read_agent(&e.path()))
+            .any(|a| a.label == label);
+        if !found {
+            return Err("Không còn thấy mục này trong ~/Library/LaunchAgents.".into());
+        }
+        let verb = if enabled { "enable" } else { "disable" };
+        let out = std::process::Command::new("/bin/launchctl").args([verb, &format!("gui/{}/{label}", uid())]).output().map_err(|e| e.to_string())?;
+        if !out.status.success() {
+            return Err(format!("launchctl báo lỗi: {}", String::from_utf8_lossy(&out.stderr).trim()));
+        }
+        Ok(if enabled { format!("Đã bật lại {label}.") } else { format!("Đã tắt {label}. Có hiệu lực từ lần đăng nhập sau.") })
+    }
+
+    pub fn open_login_items() -> Result<(), String> {
+        std::process::Command::new("/usr/bin/open")
+            .arg("x-apple.systempreferences:com.apple.LoginItems-Settings.extension")
+            .status()
+            .map_err(|e| e.to_string())
+            .map(|_| ())
+    }
 }
 
 #[cfg(windows)]

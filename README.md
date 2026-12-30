@@ -2,9 +2,16 @@
 
 Ứng dụng dọn dẹp máy tính cho Windows và macOS: quét tệp rác, cache do hệ điều hành và phần mềm sinh ra, phân tích ổ đĩa theo thể loại tệp, và chỉ đề xuất xóa những gì chắc chắn an toàn.
 
-## Trạng thái: bản 1.5.0
+## Trạng thái: bản 1.6.0
 
 Hướng dẫn sử dụng đầy đủ: [docs/huong-dan-su-dung.md](docs/huong-dan-su-dung.md).
+
+Bản 1.6.0 đưa các tính năng mới sang macOS và thêm hai tiện ích nhỏ:
+
+- Khởi động cùng máy trên Mac: liệt kê LaunchAgent của tài khoản (~/Library/LaunchAgents) và của cả máy, LaunchDaemon. LaunchAgent của tài khoản bật, tắt bằng `launchctl disable/enable gui/<uid>/<nhãn>`, không xóa tệp; mục của cả máy chỉ để xem. Nút Mở Login Items mở đúng trang System Settings vì macOS không cho app khác tắt Login Items.
+- Gỡ phần mềm trên Mac: ứng dụng trong /Applications và ~/Applications (cả thư mục con một cấp), bỏ ứng dụng của Apple. Gỡ là chuyển gói .app vào Thùng rác sau khi kiểm ứng dụng đã đóng; ứng dụng trong thư mục con có trình gỡ riêng thì mở trình gỡ đó, không có thì không gỡ. Phần còn sót tìm theo mã định danh gói trong Application Support, Caches, Containers, Saved Application State, Logs, HTTPStorages, WebKit, Cookies, Preferences (Preferences là vùng cấm nên chỉ liệt kê).
+- Bộ cài cũ trong Downloads (cuối trang Dọn rác): .exe, .msi, .msix, .appx, .dmg, .pkg, .zip nằm ngay trong Downloads, không sửa trong 30 ngày; .zip không chọn sẵn. Lõi kiểm lại từng tệp trước khi chuyển vào thùng rác.
+- Thùng rác của từng ổ: Windows đọc và dọn Recycle Bin từng ổ (SHQueryRecycleBinW, SHEmptyRecycleBinW); Mac đọc ~/.Trash và .Trashes của ổ gắn ngoài. Dọn là xóa hẳn, có hộp thoại xác nhận, ghi Lịch sử.
 
 Bản 1.5.0 thêm lịch dọn tự động và cảnh báo ổ sắp đầy:
 
@@ -103,7 +110,7 @@ Mỗi lần có mã mới, GitHub Actions tự đóng gói bộ cài.
 2. Kéo xuống mục Artifacts, tải `PCGX-Cleaner-Windows` hoặc `PCGX-Cleaner-macOS` (cần đăng nhập GitHub).
 3. Giải nén.
 
-Windows: chạy tệp `PCGX Cleaner_1.5.0_x64-setup.exe`. Bản chưa ký số nên Windows SmartScreen sẽ cảnh báo: bấm "More info" rồi "Run anyway". Muốn đọc đủ các thư mục cần quyền quản trị và dùng trang Tác vụ hệ thống, bấm "Mở lại với quyền quản trị" trong app, hoặc bấm chuột phải vào PCGX Cleaner và chọn "Run as administrator".
+Windows: chạy tệp `PCGX Cleaner_1.6.0_x64-setup.exe`. Bản chưa ký số nên Windows SmartScreen sẽ cảnh báo: bấm "More info" rồi "Run anyway". Muốn đọc đủ các thư mục cần quyền quản trị và dùng trang Tác vụ hệ thống, bấm "Mở lại với quyền quản trị" trong app, hoặc bấm chuột phải vào PCGX Cleaner và chọn "Run as administrator".
 
 macOS: mở tệp `.dmg`, kéo PCGX Cleaner vào Applications. Bản chưa ký số nên lần đầu macOS sẽ chặn: trên macOS 14 trở về trước, bấm chuột phải vào ứng dụng, chọn Open rồi Open; trên macOS 15 trở lên, mở System Settings > Privacy & Security, kéo xuống dưới và bấm "Open Anyway". Nếu macOS báo ứng dụng "bị hỏng", mở Terminal và chạy `xattr -cr "/Applications/PCGX Cleaner.app"` rồi mở lại. Để quét đủ cache của các ứng dụng sandbox, bật Full Disk Access theo hướng dẫn ở trang Tác vụ hệ thống.
 
